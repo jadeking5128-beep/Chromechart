@@ -55,3 +55,23 @@ The API service may sleep on Render's free plan; the first request after inactiv
 ChromeChart is an educational market-data visualization and research interface. Its classifications are simple descriptive heuristics, not predictions, probabilities, or recommendations. It does not connect to brokerage accounts or execute transactions. No accuracy, completeness, latency, or availability is guaranteed.
 
 See [SIGNAL-METHODOLOGY.md](SIGNAL-METHODOLOGY.md) for the implemented calculations and validation limitations.
+
+
+## Exchange catalogue and Supabase
+
+The market directory supports NSE/BSE equity, ETF and index records. The Supabase schema is in `supabase/migrations/202612070001_market_catalogue.sql`.
+
+Set these secrets on Render (never in browser code):
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `MARKET_CATALOG_IMPORT_TOKEN` (long random secret used only for authorized catalogue imports)
+
+The API exposes:
+- `GET /api/catalog/status`
+- `GET /api/indices?exchange=NSE|BSE`
+- `GET /api/instruments?exchange=NSE|BSE&type=EQUITY|ETF&q=...`
+- `POST /api/admin/instruments/import` (Bearer token; normalized JSON payload; max 5,000 records per request)
+
+The initial SQL migration seeds a starter watchlist and index reference list. It is **not** the complete exchange security master. To achieve full NSE/BSE coverage, import current exchange/vendor master files under the relevant data-display and redistribution terms. BSE scrip masters include exchange-specific scrip codes and ISINs; these must not be guessed from NSE tickers. Instruments without a verified chart mapping remain searchable but do not show an Open Chart action.
+
+Market-data permissions are separate from public accessibility. NSE describes licensed real-time, snapshot, delayed and historical products, while BSE offers exchange-verified market/reference products. Obtain written permission for the intended display, caching and redistribution model before presenting exchange data as official or real-time.
