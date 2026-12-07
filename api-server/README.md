@@ -26,8 +26,9 @@ Set server-side Render environment variables only after the corresponding provid
 - `XIGNITE_API_TOKEN`
 - `MARKET_DATA_LICENSE_CONFIRMED=true` only after written permission for the intended public display, caching and redistribution.
 - `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `MARKET_CATALOG_IMPORT_TOKEN`
+- `SUPABASE_ANON_KEY` for read-only catalogue queries (public anon key; RLS limits reads to active catalogue rows).
+- `SUPABASE_SERVICE_ROLE_KEY` only for server-side catalogue imports; never place it in browser code.
+- `MARKET_CATALOG_IMPORT_TOKEN` for the protected import endpoints.
 
 Never expose service-role keys, provider tokens or import tokens in browser code or commit them to Git.
 
