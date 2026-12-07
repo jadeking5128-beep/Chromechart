@@ -26,6 +26,10 @@ The application must not describe a source as exchange-certified, real-time, del
 
 Every quote and candle should include: provider, provider instrument ID, exchange MIC, currency, source timestamp, received timestamp, delay classification, adjustment status and quality status. Missing or stale data must be shown as unavailable rather than interpolated or fabricated.
 
+## Public chart display
+
+The frontend embeds TradingView's Advanced Chart widget for global equity chart display. The widget supplies its own hosted market data and symbol search for markets available to TradingView. It is not a programmatic data feed: ChromeChart does not extract widget data, use it for scanner calculations, or represent it as exchange-certified data. Market availability and real-time/delayed status vary by exchange entitlement. Global equity quote and candle API routes remain gated until a separately licensed programmatic provider is configured and validated.
+
 ## Provider adapter contract
 
 The backend adapter must expose normalized methods:
