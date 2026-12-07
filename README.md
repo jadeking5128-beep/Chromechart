@@ -6,24 +6,16 @@ ChromeChart is a browser-based market-structure research terminal with a monochr
 **Market-data API:** https://chromechart-api.onrender.com  
 **Repository:** https://github.com/jadeking5128-beep/Chromechart
 
-## Interface
+## Product scope
 
-- Chrome/silver monochrome identity; green and red are reserved for chart movement.
-- Responsive market overview, breadth display, symbol search, chart, scanner, and sector proxy view.
-- Candlesticks, volume, EMA 20, RSI 14, swing references, and heuristic order-block candidates.
-- India and supported digital-asset market modes.
-- Configured symbol universe with symbol search; this is not a complete exchange listing.
+ChromeChart is a global market research and charting terminal. The interface is being migrated from the earlier India-first prototype to an exchange-neutral model.
 
-## Market data
-
-The frontend calls the Render API service. No API key is required by the current implementation.
-
-| Market | Source | Important limitation |
-| --- | --- | --- |
-| Indian equities | Yahoo Finance public chart endpoint | Unofficial; may be delayed, incomplete, throttled, or unavailable. Not licensed NSE/BSE real-time data. |
-| Digital assets | Kraken public spot market-data REST endpoints | Supported USD pairs only; public endpoints have no API key requirement, but availability and reuse terms are provider-controlled. |
-
-Public endpoints are not guaranteed feeds. Do not describe the data as exchange-certified or universally real-time. Kraken's public endpoints are accessible without an account or API key, but that does not establish permission for commercial redistribution. Obtain written confirmation of data-display rights before a public commercial launch. Public data access does not automatically grant redistribution or commercial display rights.
+- Global exchange directory built around ISO 10383 MIC identifiers.
+- Initial exchange metadata spans North America, Europe, Asia-Pacific, South America and Africa.
+- Global equities, ETFs, ADRs, REITs and indices are supported by the catalogue model.
+- Delayed data is the planned production data model.
+- A market-data provider is not yet production-enabled. Equity price and candle endpoints are intentionally gated until a licensed provider adapter and display permissions are verified.
+- The curated symbol list in the interface is navigation scaffolding, not a complete or authoritative exchange listing.
 
 ## Architecture
 
@@ -75,3 +67,24 @@ The API exposes:
 The initial SQL migration seeds a starter watchlist and index reference list. It is **not** the complete exchange security master. To achieve full NSE/BSE coverage, import current exchange/vendor master files under the relevant data-display and redistribution terms. BSE scrip masters include exchange-specific scrip codes and ISINs; these must not be guessed from NSE tickers. Instruments without a verified chart mapping remain searchable but do not show an Open Chart action.
 
 Market-data permissions are separate from public accessibility. NSE describes licensed real-time, snapshot, delayed and historical products, while BSE offers exchange-verified market/reference products. Obtain written permission for the intended display, caching and redistribution model before presenting exchange data as official or real-time.
+
+## Global catalogue and Supabase
+
+The global schema is defined in `supabase/migrations/202612070002_global_market_foundation.sql`. It adds MIC-based exchange metadata, global instruments, indices, provider identifiers and catalogue import audit records. The previous NSE/BSE schema remains intact as legacy data and is not automatically reinterpreted.
+
+Render environment variables for the global catalogue:
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side only)
+- `MARKET_CATALOG_IMPORT_TOKEN` (long random secret for controlled imports)
+
+Global API routes:
+- `GET /api/market/status`
+- `GET /api/exchanges`
+- `GET /api/catalog/status`
+- `GET /api/indices?exchange=XNAS`
+- `GET /api/instruments?exchange=XNAS&type=EQUITY&q=Apple`
+- `POST /api/admin/global-instruments/import` (Bearer token; normalized JSON; maximum 5,000 instruments per request)
+
+The seeded exchange list describes the data model's supported exchange universe. It does not imply a live feed, complete security master or current listing coverage. Only import authorized exchange/vendor reference data and verified provider-symbol mappings.
+
+See [GLOBAL-MARKET-DATA.md](GLOBAL-MARKET-DATA.md) for the provider contract and production release gates.
