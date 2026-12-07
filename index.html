@@ -2,65 +2,148 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d13">
-<title>ChromeChart — Market Structure Scanner</title>
+<title>ChromeChart — Indian Markets & Crypto Scanner</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#090d13;--panel:#0e141d;--panel2:#131b26;--line:#202b38;--muted:#8995a5;--white:#edf3fa;--green:#20d99a;--cyan:#35c9df;--red:#f05b79;--amber:#f4bd4e}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -25%,#142331 0,transparent 55%),var(--bg);color:var(--white);font-family:Inter,ui-sans-serif,system-ui,Arial,sans-serif;overflow-x:hidden}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;background-image:linear-gradient(#8ba1b30b 1px,transparent 1px),linear-gradient(90deg,#8ba1b30b 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(#000,transparent 90%)}
-header{height:76px;position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,58px);background:#090d13eF;border-bottom:1px solid var(--line);backdrop-filter:blur(18px)}
-.brand{display:flex;align-items:center;gap:13px;font-size:19px;font-weight:850;letter-spacing:-.055em}.mark{width:30px;height:30px;position:relative}.mark i{position:absolute;left:0;height:6px;border-radius:5px;background:var(--green)}.mark i:nth-child(1){top:2px;width:29px}.mark i:nth-child(2){top:12px;width:23px;background:var(--cyan)}.mark i:nth-child(3){top:22px;width:17px;background:var(--red)}
-.header-right{display:flex;align-items:center;gap:20px}.market-status{font:10px ui-monospace,monospace;letter-spacing:.12em;color:var(--muted);display:flex;align-items:center;gap:9px}.pulse{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px #f4bd4e88}
-.menu{border:0;background:transparent;color:#dce5ef;font-size:23px;cursor:pointer}
-main{width:min(1160px,92vw);margin:auto;position:relative;z-index:1;padding:40px 0 70px}
-.eyebrow{display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid #1d554c;background:#0c2a28;border-radius:30px;color:#4ee0c2;font-size:13px;font-weight:700}
-h1{font-size:clamp(46px,7vw,82px);line-height:.94;letter-spacing:-.075em;margin:27px 0 35px;font-weight:850}h1 span{display:block;background:linear-gradient(95deg,var(--green),var(--cyan));background-clip:text;color:transparent}
-.panel{background:linear-gradient(145deg,#101720,#0d131b);border:1px solid var(--line);border-radius:30px;box-shadow:0 24px 70px #0004;overflow:hidden}
-.overview{padding:26px 28px 24px;margin-bottom:28px}.overview-head{display:grid;grid-template-columns:190px 1fr;gap:20px;align-items:center;margin-bottom:22px}.big-number{font-size:clamp(48px,7vw,76px);font-weight:850;letter-spacing:-.08em;color:#8392a5}.overview h2,.rank-head h2,.zone-head h2{font-size:27px;line-height:1.12;letter-spacing:-.055em;margin:0 0 8px}.overview p,.rank-head p,.zone-head p{font-size:16px;color:#9ca8b7;line-height:1.5;margin:0}
-.chart-visual{background:#111821;border:1px solid #202c38;border-radius:22px;padding:20px;position:relative;min-height:280px}.chart-title{display:flex;justify-content:space-between;align-items:center;font-weight:750;margin-bottom:8px}.bull{color:var(--green)}.bear{color:var(--red)}.distribution{width:100%;height:190px;display:block}.legend{display:flex;gap:20px;justify-content:flex-end;color:var(--muted);font-size:12px}
-.section-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:28px 0}.rank-panel{padding:24px}.rank-head{display:grid;grid-template-columns:105px 1fr;gap:14px;align-items:center;margin-bottom:22px}.rank-number{font-size:68px;line-height:1;font-weight:850;letter-spacing:-.08em;color:#8794a5}
-.live-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 20px;font:11px ui-monospace,monospace;color:#9aa6b5}.live-label{color:var(--amber);display:flex;align-items:center;gap:7px}.live-label:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--amber)}.sample{padding:6px 10px;background:#192330;border-radius:9px;color:#9ba9b8}.progress{height:4px;background:#27313e;border-radius:5px;flex:1;min-width:60px;overflow:hidden}.progress i{display:block;width:24%;height:100%;background:linear-gradient(90deg,var(--green),var(--cyan))}
-.rank-columns{display:grid;grid-template-columns:1fr 1fr;gap:18px}.column-title{font-weight:800;margin:0 0 12px 4px;font-size:14px}.stock{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 14px;border:1px solid #26313e;border-radius:16px;background:#121a24;margin-bottom:9px;min-height:63px}.stock strong{display:block;font-size:15px}.stock small{display:block;color:var(--muted);font:10px ui-monospace,monospace;margin-top:6px}.stock .value{font:700 13px ui-monospace,monospace;color:var(--muted)}.empty{padding:16px;border:1px dashed #344252;border-radius:15px;color:#8d9aaa;font-size:12px;line-height:1.6}
-.zone-panel{padding:26px;border-color:#17624f;box-shadow:0 20px 70px #00bd8520}.zone-head{display:grid;grid-template-columns:58px 1fr;gap:16px;align-items:center;margin-bottom:22px}.zone-num{font-size:66px;line-height:1;font-weight:850;background:linear-gradient(130deg,var(--green),var(--cyan));background-clip:text;color:transparent}
-.zone-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0;color:#a8b5c2;font:12px ui-monospace,monospace}.zone-meta b{font:700 13px system-ui;color:#eaf2f7}.tag{padding:7px 10px;border-radius:12px;background:#182331;color:#a8b5c2}.tag.green{background:#0c3028;color:var(--green)}
-.candle-box{background:#0b1118;border:1px solid #24313c;border-radius:18px;padding:15px;overflow:hidden}.candle-box svg{width:100%;height:auto;display:block}.chart-caption{font-size:11px;color:#8392a2;line-height:1.6;margin:12px 0 0}
-.scope{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}.scope span{padding:9px 13px;border:1px solid #273340;border-radius:20px;color:#aab6c4;font-size:11px}
-.disclaimer{font-size:11px;color:#748293;line-height:1.7;margin:25px 4px 0}footer{border-top:1px solid var(--line);padding:22px 4vw;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#758293;font:10px ui-monospace,monospace;letter-spacing:.08em;position:relative;z-index:1}
-@media(max-width:800px){main{padding-top:30px}.section-grid{grid-template-columns:1fr}.overview-head{grid-template-columns:125px 1fr}.overview{padding:22px}.rank-panel{padding:21px}.overview h2,.rank-head h2,.zone-head h2{font-size:23px}}
-@media(max-width:520px){header{height:66px}.brand{font-size:17px}.market-status{font-size:8px}.header-right{gap:10px}main{width:92vw}h1{font-size:53px;margin:23px 0 28px}.overview-head{grid-template-columns:1fr;gap:2px}.big-number{font-size:55px}.chart-visual{padding:14px;min-height:240px}.distribution{height:165px}.rank-columns{gap:10px}.stock{padding:10px 9px;display:block}.stock .value{margin-top:7px}.rank-head{grid-template-columns:75px 1fr}.rank-number{font-size:55px}.zone-panel{padding:18px}.zone-head{grid-template-columns:46px 1fr}.zone-num{font-size:54px}.zone-meta{font-size:10px}}
-@media(prefers-reduced-motion:no-preference){.panel{animation:rise .65s both}.section-grid .panel:nth-child(2){animation-delay:.08s}.zone-panel{animation-delay:.14s}@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}}
+:root{color-scheme:dark;--bg:#090d13;--panel:#0e141d;--panel2:#121a24;--line:#202b38;--muted:#8492a3;--white:#edf3fa;--green:#20d99a;--cyan:#35c9df;--red:#f05b79;--amber:#f4bd4e}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 55% -25%,#142331 0,transparent 55%),var(--bg);color:var(--white);font:14px Inter,ui-sans-serif,system-ui,Arial,sans-serif;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(#8ba1b30b 1px,transparent 1px),linear-gradient(90deg,#8ba1b30b 1px,transparent 1px);background-size:44px 44px}
+button,input,select{font:inherit}button{cursor:pointer}
+header{height:66px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#090d13ed;border-bottom:1px solid var(--line);backdrop-filter:blur(18px)}
+.brand{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:850;letter-spacing:-.055em}.mark{width:27px;height:27px;position:relative}.mark i{position:absolute;left:0;height:5px;border-radius:5px;background:var(--green)}.mark i:nth-child(1){top:2px;width:26px}.mark i:nth-child(2){top:11px;width:21px;background:var(--cyan)}.mark i:nth-child(3){top:20px;width:15px;background:var(--red)}
+.head-right{display:flex;align-items:center;gap:16px;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:.08em}.status{display:flex;align-items:center;gap:8px}.dot{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px #f4bd4e88}.dot.ok{background:var(--green);box-shadow:0 0 10px #20d99a88}.dot.bad{background:var(--red)}
+.layout{width:min(1500px,96vw);margin:0 auto;padding:22px 0 45px;position:relative;z-index:1}
+.topline{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}.eyebrow{color:var(--green);font:10px ui-monospace,monospace;letter-spacing:.18em}.topline h1{font-size:clamp(27px,4vw,40px);letter-spacing:-.065em;margin:8px 0 0}.topline p{color:var(--muted);margin:7px 0 0;font-size:12px}
+.market-switch{display:flex;gap:5px;padding:4px;background:#111923;border:1px solid var(--line);border-radius:13px}.market-switch button,.tf button,.action{border:1px solid transparent;background:transparent;color:#9ba8b7;border-radius:9px;padding:9px 13px;font-size:11px;font-weight:750}.market-switch button.active,.tf button.active{background:#1a2933;color:#e9f4f7;border-color:#2a4650}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.metric{background:linear-gradient(145deg,#111923,#0d141d);border:1px solid var(--line);border-radius:15px;padding:15px 17px;min-width:0}.metric label{display:block;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:.1em;margin-bottom:9px}.metric strong{font-size:20px;letter-spacing:-.04em}.metric small{display:block;color:var(--muted);font-size:10px;margin-top:5px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}.panel{background:linear-gradient(145deg,#101720,#0d131b);border:1px solid var(--line);border-radius:18px;overflow:hidden}.chart-panel{min-width:0}.chart-top{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.instrument{display:flex;align-items:center;gap:11px;min-width:0}.symbol-badge{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#18352e;color:var(--green);font-weight:850}.instrument h2{font-size:17px;letter-spacing:-.04em;margin:0}.instrument p{margin:4px 0 0;color:var(--muted);font:10px ui-monospace,monospace}.quote{font:11px ui-monospace,monospace;color:var(--muted);text-align:right}.quote strong{font-size:19px;color:var(--white);display:block;margin-bottom:4px}.quote .positive{color:var(--green)}.quote .negative{color:var(--red)}
+.chart-controls{padding:11px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);flex-wrap:wrap}.tf{display:flex;gap:4px;flex-wrap:wrap}.tf button{padding:7px 10px}.chart-tools{display:flex;gap:7px;align-items:center}.tool-chip{font-size:10px;border:1px solid #2a3643;color:#aab7c5;background:#111a24;border-radius:8px;padding:7px 9px}.tool-chip.on{border-color:#276b59;color:var(--green)}
+#chart{height:440px;width:100%;position:relative}.chart-footer{padding:10px 16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font:10px ui-monospace,monospace}
+.side{display:grid;gap:12px}.side-panel{padding:16px}.side-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.side-title h3{font-size:13px;margin:0;letter-spacing:-.02em}.side-title span{font:9px ui-monospace,monospace;color:var(--muted)}
+.search{display:flex;gap:7px}.search input{min-width:0;flex:1;background:#0b121a;border:1px solid #2a3542;border-radius:9px;color:var(--white);padding:10px 11px;outline:none;font-size:12px}.search input:focus{border-color:#287e68}.search button{background:#17372f;border:1px solid #27614f;color:var(--green);border-radius:9px;padding:0 13px;font-size:11px;font-weight:800}
+.search-results{display:none;margin-top:8px;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px}.search-results.show{display:block}.result{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:left;padding:10px;border:0;border-bottom:1px solid #1b2732;background:#101923;color:var(--white);font-size:11px}.result:last-child{border-bottom:0}.result small{color:var(--muted)}
+.watchlist{display:grid;gap:6px}.watch{display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid #202c38;background:#111923;border-radius:10px;text-align:left;color:var(--white);width:100%}.watch.active{border-color:#2a735f;background:#10231f}.watch strong{display:block;font-size:11px}.watch small{display:block;color:var(--muted);font:9px ui-monospace,monospace;margin-top:4px}.watch em{font:10px ui-monospace,monospace;color:var(--muted);font-style:normal}
+.indicator-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.indicator{padding:11px;border:1px solid #202c38;background:#111923;border-radius:10px}.indicator small{display:block;color:var(--muted);font:9px ui-monospace,monospace;margin-bottom:7px}.indicator strong{font-size:15px}
+.scanner{margin-top:14px}.scanner-head{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap}.scanner-head h3{font-size:14px;margin:0}.scanner-head p{color:var(--muted);font-size:10px;margin:5px 0 0}.scanner-head button{background:#142b25;border:1px solid #245642;color:var(--green);border-radius:9px;padding:9px 12px;font-size:10px;font-weight:800}
+.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:650px}th{text-align:left;color:var(--muted);font:9px ui-monospace,monospace;letter-spacing:.08em;padding:12px 16px;background:#0e151e}td{padding:12px 16px;border-top:1px solid #1b2732;font-size:11px}tbody tr{cursor:pointer;transition:background .18s}tbody tr:hover{background:#14202a}.ticker{font-weight:800}.sub{display:block;color:var(--muted);font:9px ui-monospace,monospace;margin-top:4px}.pill{display:inline-block;padding:5px 8px;border-radius:7px;font:9px ui-monospace,monospace;background:#1a2632;color:#aab7c5}.pill.bull{background:#103329;color:var(--green)}.pill.bear{background:#351a26;color:var(--red)}.pill.neutral{background:#29271e;color:var(--amber)}
+.notice{padding:12px 15px;color:#aab6c4;font-size:10px;line-height:1.6;border-top:1px solid var(--line)}.notice b{color:var(--amber)}.error{color:var(--red);font-size:10px;line-height:1.5}.muted{color:var(--muted)}footer{padding:18px 2px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#657385;font:9px ui-monospace,monospace;letter-spacing:.08em}
+@media(max-width:1000px){.workspace{grid-template-columns:minmax(0,1fr) 260px}.metrics{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){header{padding:0 14px}.layout{width:94vw}.topline{align-items:flex-start;flex-direction:column}.workspace{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.side-panel:last-child{grid-column:1/-1}#chart{height:370px}.head-right{font-size:8px}}
+@media(max-width:500px){.metrics{gap:7px}.metric{padding:12px}.metric strong{font-size:17px}.metric label{font-size:8px}.side{grid-template-columns:1fr}.side-panel:last-child{grid-column:auto}.chart-top{padding:13px}.quote strong{font-size:16px}#chart{height:330px}.topline h1{font-size:29px}.market-switch button{padding:8px 10px}}
 </style>
 </head>
 <body>
-<header><div class="brand"><span class="mark"><i></i><i></i><i></i></span>ChromeChart</div><div class="header-right"><span class="market-status"><i class="pulse"></i> DATA ENGINE NOT CONNECTED</span><button class="menu" aria-label="Menu">☰</button></div></header>
-<main>
-<div class="eyebrow">⌁ &nbsp; MARKET STRUCTURE SCANNER</div>
-<h1>Small capital.<span>Clearer structure.</span></h1>
-<section class="panel overview">
-<div class="overview-head"><div class="big-number">200+</div><div><h2>Indian F&amp;O universe</h2><p>Designed to scan NSE derivatives stocks for market structure, order blocks and liquidity areas. Live scanning is not active yet.</p></div></div>
-<div class="chart-visual"><div class="chart-title"><span>Market structure distribution</span><span class="bear">ENGINE OFFLINE</span></div>
-<svg class="distribution" viewBox="0 0 720 220" role="img" aria-label="Illustrative bullish and bearish distribution graphic"><line x1="18" y1="112" x2="702" y2="112" stroke="#34404c" stroke-width="1.5"/><line x1="360" y1="18" x2="360" y2="200" stroke="#34404c" stroke-dasharray="4 7"/><g id="dots"></g><g fill="none" stroke-width="3"><circle cx="46" cy="112" r="12" stroke="#f05b79"/><circle cx="78" cy="112" r="12" stroke="#f05b79"/><circle cx="110" cy="112" r="12" stroke="#f05b79"/><circle cx="610" cy="112" r="12" stroke="#20d99a"/><circle cx="642" cy="112" r="12" stroke="#20d99a"/><circle cx="674" cy="112" r="12" stroke="#20d99a"/></g><text x="18" y="205" fill="#f05b79" font-size="16" font-weight="700">Bearish side</text><text x="702" y="205" text-anchor="end" fill="#20d99a" font-size="16" font-weight="700">Bullish side</text></svg>
-<div class="legend"><span>● Illustrative only</span><span>○ No live scan results</span></div></div>
-</section>
-<div class="section-grid">
-<section class="panel rank-panel"><div class="rank-head"><div class="rank-number">20</div><div><h2>Strongest ranked first</h2><p>Top bullish structure and bearish structure candidates.</p></div></div>
-<div class="live-row"><span class="live-label">OFFLINE</span><span>—:—</span><span class="sample">DEMO LAYOUT</span><div class="progress"><i></i></div></div>
-<div class="rank-columns"><div><div class="column-title bull">↗ Bullish</div><div class="empty">Ranked stock results will appear here after a verified market feed and scanner engine are connected.</div></div><div><div class="column-title bear">↘ Bearish</div><div class="empty">No bearish rankings are being generated yet. No sample prices or fabricated signals are shown.</div></div></div>
-</section>
-<section class="panel rank-panel"><div class="rank-head"><div class="rank-number">08</div><div><h2>Crypto coverage</h2><p>Major crypto pairs in the same market-structure workspace.</p></div></div>
-<div class="live-row"><span class="live-label">FEED PENDING</span><span class="sample">INDICATIVE SCOPE</span></div>
-<div class="rank-columns"><div><div class="column-title">Pairs</div><div class="stock"><strong>BTC / USDT</strong><small>Bitcoin</small></div><div class="stock"><strong>ETH / USDT</strong><small>Ethereum</small></div><div class="stock"><strong>SOL / USDT</strong><small>Solana</small></div><div class="stock"><strong>BNB / USDT</strong><small>BNB</small></div></div><div><div class="column-title">More pairs</div><div class="stock"><strong>XRP / USDT</strong><small>XRP</small></div><div class="stock"><strong>ADA / USDT</strong><small>Cardano</small></div><div class="stock"><strong>DOGE / USDT</strong><small>Dogecoin</small></div><div class="stock"><strong>LINK / USDT</strong><small>Chainlink</small></div></div></div>
-</section>
+<header><div class="brand"><span class="mark"><i></i><i></i><i></i></span>ChromeChart</div><div class="head-right"><span class="status"><i class="dot" id="apiDot"></i><span id="apiStatus">CONNECTING DATA ENGINE</span></span><span>INDIA / CRYPTO</span></div></header>
+<div class="layout">
+  <div class="topline"><div><div class="eyebrow">MARKET STRUCTURE / RESEARCH TERMINAL</div><h1>Market intelligence, without the noise.</h1><p>Charts, price context and rule-based market-structure metrics. Research interface only.</p></div><div class="market-switch"><button class="active" data-market="india">INDIA</button><button data-market="crypto">CRYPTO</button></div></div>
+  <div class="metrics">
+    <div class="metric"><label>INSTRUMENT</label><strong id="mSymbol">RELIANCE</strong><small id="mExchange">NSE · India</small></div>
+    <div class="metric"><label>LAST PRICE</label><strong id="mPrice">—</strong><small id="mChange">Waiting for data</small></div>
+    <div class="metric"><label>DATA SOURCE</label><strong id="mSource">Connecting</strong><small id="mDelay">Feed status unknown</small></div>
+    <div class="metric"><label>LAST UPDATED</label><strong id="mUpdated">—</strong><small id="mSession">Local time</small></div>
+  </div>
+  <div class="workspace">
+    <section class="panel chart-panel">
+      <div class="chart-top"><div class="instrument"><div class="symbol-badge" id="symbolIcon">R</div><div><h2 id="chartName">RELIANCE INDUSTRIES</h2><p id="chartSub">RELIANCE.NS · NSE</p></div></div><div class="quote"><strong id="chartPrice">—</strong><span id="chartChange">—</span></div></div>
+      <div class="chart-controls"><div class="tf" id="timeframes"><button data-tf="1m">1m</button><button class="active" data-tf="5m">5m</button><button data-tf="15m">15m</button><button data-tf="1h">1H</button><button data-tf="1d">1D</button></div><div class="chart-tools"><button class="tool-chip on" id="emaBtn">EMA 20</button><button class="tool-chip" id="volBtn">VOLUME</button><button class="tool-chip" id="refreshBtn">↻ REFRESH</button></div></div>
+      <div id="chart"></div>
+      <div class="chart-footer"><span id="chartSource">Waiting for provider response</span><span id="chartCount">0 candles</span></div>
+    </section>
+    <aside class="side">
+      <section class="panel side-panel"><div class="side-title"><h3>Find instrument</h3><span>SEARCH</span></div><div class="search"><input id="searchInput" placeholder="Search stock or symbol" autocomplete="off"><button id="searchBtn">GO</button></div><div class="search-results" id="searchResults"></div><p class="muted" style="font-size:9px;line-height:1.5;margin:10px 0 0">Try RELIANCE, TCS, INFY, HDFCBANK or a Yahoo symbol ending in .NS / .BO.</p></section>
+      <section class="panel side-panel"><div class="side-title"><h3>Watchlist</h3><span id="watchLabel">INDIA</span></div><div class="watchlist" id="watchlist"></div></section>
+      <section class="panel side-panel"><div class="side-title"><h3>Technical context</h3><span>CALCULATED</span></div><div class="indicator-grid"><div class="indicator"><small>RSI · 14</small><strong id="rsiValue">—</strong></div><div class="indicator"><small>EMA · 20</small><strong id="emaValue">—</strong></div><div class="indicator"><small>DAY HIGH</small><strong id="dayHigh">—</strong></div><div class="indicator"><small>DAY LOW</small><strong id="dayLow">—</strong></div></div><p class="muted" style="font-size:9px;line-height:1.5;margin:11px 0 0">Indicators describe historical price behaviour; they are not predictive guarantees.</p></section>
+    </aside>
+  </div>
+  <section class="panel scanner"><div class="scanner-head"><div><h3>Market structure watch</h3><p>Rule-based snapshot for a starter watchlist. Select a row to inspect its chart.</p></div><button id="scanBtn">RUN WATCHLIST SCAN</button></div><div class="table-wrap"><table><thead><tr><th>SYMBOL</th><th>LAST</th><th>CHANGE</th><th>RSI 14</th><th>EMA 20</th><th>STRUCTURE</th></tr></thead><tbody id="scanBody"><tr><td colspan="6" class="muted">Run the watchlist scan to calculate results from available candles.</td></tr></tbody></table></div><div class="notice"><b>DATA LIMIT:</b> Indian equity prices are sourced through a public Yahoo Finance chart endpoint and may be delayed, incomplete or unavailable. It is not an official NSE/BSE feed. Crypto uses public Binance market data. No API key is required for these public endpoints. Scanner coverage is limited to the listed watchlist plus symbol search; it is not yet a verified scan of every NSE F&amp;O stock.</div></section>
+  <footer><span>CHROMECHART © 2026</span><span>TRADINGVIEW LIGHTWEIGHT CHARTS · APACHE 2.0</span><span>NO ORDER EXECUTION</span></footer>
 </div>
-<section class="panel zone-panel"><div class="zone-head"><div class="zone-num">1</div><div><h2>One clear zone</h2><p>Inspect order blocks, support, resistance and liquidity on a single instrument chart.</p></div></div>
-<div class="zone-meta"><b>Chart preview</b><span class="tag">ILLUSTRATIVE</span><span class="tag green">NO LIVE LEVELS</span></div>
-<div class="candle-box"><svg viewBox="0 0 900 360" role="img" aria-label="Illustrative candlestick chart showing hypothetical order block, support, resistance and liquidity zones"><defs><linearGradient id="glow" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#20d99a" stop-opacity=".22"/><stop offset="1" stop-color="#20d99a" stop-opacity="0"/></linearGradient></defs><g stroke="#263441" stroke-dasharray="4 8"><line x1="10" y1="70" x2="890" y2="70"/><line x1="10" y1="170" x2="890" y2="170"/><line x1="10" y1="270" x2="890" y2="270"/></g><line x1="12" y1="55" x2="888" y2="55" stroke="#8493a3" stroke-dasharray="8 8"/><text x="18" y="43" fill="#9ba9b8" font-size="17">Resistance · illustrative</text><rect x="300" y="190" width="570" height="42" fill="#20d99a" fill-opacity=".13" stroke="#20d99a" stroke-width="2"/><text x="310" y="218" fill="#20d99a" font-size="18" font-weight="700">Potential order-block zone</text><line x1="12" y1="285" x2="888" y2="285" stroke="#8291a1" stroke-dasharray="8 8"/><text x="18" y="309" fill="#9ba9b8" font-size="17">Support · illustrative</text><line x1="12" y1="330" x2="888" y2="330" stroke="#f4bd4e" stroke-width="3" stroke-dasharray="10 8"/><text x="18" y="352" fill="#f4bd4e" font-size="17">Liquidity area · illustrative</text><g id="candles"></g></svg><p class="chart-caption">Schematic only. These zones are not calculated from current prices. Instrument-specific charts and verified levels will appear when the market-data and detection services are implemented.</p></div>
-</section>
-<div class="scope"><span>NSE / BSE</span><span>Indian F&amp;O</span><span>Major indices</span><span>Crypto pairs</span><span>Order-block research</span><span>Liquidity mapping</span></div>
-<p class="disclaimer">ChromeChart is being developed as an educational market-structure research interface. It does not execute orders or provide personalised financial recommendations. Scanner outputs, when available, will need validation and should not be treated as guaranteed predictions.</p>
-</main>
-<footer><span>CHROMECHART © 2026</span><span>MARKET STRUCTURE / PREVIEW BUILD</span><span>DATA ENGINE: PENDING</span></footer>
 <script>
-(()=>{const dots=document.getElementById('dots');for(let row=0;row<7;row++){for(let col=0;col<17;col++){const x=174+col*11+(row%2)*3;const y=110+(row-3)*13;const spread=Math.max(0,7-Math.abs(col-8));if(Math.abs(row-3)<=spread/1.8){const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',3.2);c.setAttribute('fill',row<3?'#20d99a':'#f05b79');c.setAttribute('opacity','.62');dots.appendChild(c)}}}
-const g=document.getElementById('candles');const points=[250,238,246,222,210,224,190,172,180,150,136,122,132,105,112,126,140,150,160,172,166,182,196,188,205,216,208,224,236,228];points.forEach((y,i)=>{const x=28+i*28;const up=i%3!==0;const color=up?'#20d99a':'#778596';const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('x1',x+7);line.setAttribute('x2',x+7);line.setAttribute('y1',y-17);line.setAttribute('y2',y+20);line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');g.appendChild(line);const r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('x',x);r.setAttribute('y',up?y-10:y-3);r.setAttribute('width','14');r.setAttribute('height',up?20:18);r.setAttribute('fill',color);g.appendChild(r)});})();
+(() => {
+const API='https://chromechart-api.onrender.com';
+const lists={
+ india:[
+  ['RELIANCE.NS','Reliance Industries'],['TCS.NS','Tata Consultancy'],['HDFCBANK.NS','HDFC Bank'],['ICICIBANK.NS','ICICI Bank'],['INFY.NS','Infosys'],['BHARTIARTL.NS','Bharti Airtel'],['SBIN.NS','State Bank of India'],['ITC.NS','ITC'],['LT.NS','Larsen & Toubro'],['AXISBANK.NS','Axis Bank'],['KOTAKBANK.NS','Kotak Mahindra'],['HINDUNILVR.NS','Hindustan Unilever']
+ ],
+ crypto:[
+  ['BTCUSDT','Bitcoin'],['ETHUSDT','Ethereum'],['BNBUSDT','BNB'],['SOLUSDT','Solana'],['XRPUSDT','XRP'],['ADAUSDT','Cardano'],['DOGEUSDT','Dogecoin'],['LINKUSDT','Chainlink']
+ ]
+};
+const intervals={'1m':'1m','5m':'5m','15m':'15m','1h':'1h','1d':'1d'};
+let market='india',symbol='RELIANCE.NS',tf='5m',chart,candleSeries,emaSeries,volumeSeries,chartData=[],showEma=true,showVolume=false,refreshHandle=null;
+const $=id=>document.getElementById(id);
+const fmt=n=>Number.isFinite(Number(n))?Number(n).toLocaleString('en-IN',{maximumFractionDigits:2}):'—';
+const priceFmt=n=>market==='crypto'?'$'+fmt(n):'₹'+fmt(n);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path){const r=await fetch(API+path,{headers:{Accept:'application/json'}});const d=await r.json();if(!r.ok)throw new Error(d.error||'Market data request failed');return d}
+function initChart(){
+ if(!window.LightweightCharts){$('chart').innerHTML='<div class="error" style="padding:20px">Chart library could not load. Check the network connection.</div>';return}
+ chart=LightweightCharts.createChart($('chart'),{width:$('chart').clientWidth,height:$('chart').clientHeight,layout:{background:{type:'solid',color:'#0b1118'},textColor:'#8492a3',fontFamily:'ui-monospace,monospace'},grid:{vertLines:{color:'#17232d'},horzLines:{color:'#17232d'}},rightPriceScale:{borderColor:'#25313d'},timeScale:{borderColor:'#25313d',timeVisible:true,secondsVisible:false},crosshair:{mode:LightweightCharts.CrosshairMode.Normal}});
+ candleSeries=chart.addCandlestickSeries({upColor:'#20d99a',downColor:'#f05b79',borderUpColor:'#20d99a',borderDownColor:'#f05b79',wickUpColor:'#20d99a',wickDownColor:'#f05b79'});
+ emaSeries=chart.addLineSeries({color:'#35c9df',lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+ volumeSeries=chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'volume',priceLineVisible:false,lastValueVisible:false});
+ chart.priceScale('volume').applyOptions({scaleMargins:{top:.82,bottom:0},visible:false});
+ new ResizeObserver(()=>chart.applyOptions({width:$('chart').clientWidth,height:$('chart').clientHeight})).observe($('chart'));
+}
+function ema(values,period){let out=[],k=2/(period+1),prev;values.forEach((v,i)=>{prev=i===0?v:v*k+prev*(1-k);out.push(prev)});return out}
+function rsi(values,period=14){if(values.length<=period)return null;let gains=0,losses=0;for(let i=1;i<=period;i++){let d=values[i]-values[i-1];if(d>=0)gains+=d;else losses-=d}let ag=gains/period,al=losses/period;for(let i=period+1;i<values.length;i++){let d=values[i]-values[i-1];ag=(ag*(period-1)+Math.max(d,0))/period;al=(al*(period-1)+Math.max(-d,0))/period}return al===0?100:100-100/(1+ag/al)}
+function structure(candles){if(candles.length<25)return 'INSUFFICIENT DATA';const closes=candles.map(x=>x.close),avg=ema(closes,20).at(-1),last=closes.at(-1),r=rsi(closes);if(last>avg&&r>55)return 'BULLISH BIAS';if(last<avg&&r<45)return 'BEARISH BIAS';return 'MIXED / RANGE'}
+function renderWatchlist(){const rows=lists[market];$('watchLabel').textContent=market.toUpperCase();$('watchlist').innerHTML=rows.map(([s,n])=>'<button class="watch '+(s===symbol?'active':'')+'" data-symbol="'+esc(s)+'"><span><strong>'+esc(s.replace('.NS','').replace('USDT',''))+'</strong><small>'+esc(n)+'</small></span><em>OPEN ↗</em></button>').join('');document.querySelectorAll('.watch').forEach(b=>b.addEventListener('click',()=>selectSymbol(b.dataset.symbol)))}
+async function loadChart(){
+ $('chartSource').textContent='Loading market candles…';$('chartCount').textContent='—';
+ try{
+  const data=await api('/api/series?'+new URLSearchParams({symbol,market,interval:tf,outputsize:300}));
+  chartData=(data.values||[]).map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close),volume:Number(x.volume||0)})).filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite));
+  if(!chartData.length)throw new Error('The provider returned no candle history for this instrument/timeframe.');
+  candleSeries.setData(chartData);
+  const closes=chartData.map(x=>x.close),emaValues=ema(closes,20);
+  emaSeries.setData(chartData.map((x,i)=>({time:x.time,value:emaValues[i]})));
+  emaSeries.applyOptions({visible:showEma});
+  volumeSeries.setData(chartData.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?'#20d99a55':'#f05b7955'})));
+  volumeSeries.applyOptions({visible:showVolume});
+  chart.timeScale().fitContent();
+  $('chartCount').textContent=chartData.length+' candles';
+  $('chartSource').textContent=data.meta.source+(data.meta.delayed?' · DELAYED / UNOFFICIAL':' · PUBLIC REST FEED');
+  $('mSource').textContent=market==='crypto'?'Binance':'Yahoo Finance';
+  $('mDelay').textContent=data.meta.delayed?'Delayed / not exchange-certified':'Public feed · refreshes on request';
+  $('apiStatus').textContent='DATA API CONNECTED';$('apiDot').className='dot ok';
+  $('rsiValue').textContent=fmt(rsi(closes));$('emaValue').textContent=priceFmt(emaValues.at(-1));
+  const last=chartData.at(-1),prev=chartData.at(-2);
+  $('mPrice').textContent=priceFmt(last.close);$('chartPrice').textContent=priceFmt(last.close);
+  const change=prev?(last.close-prev.close)/prev.close*100:0;
+  $('mChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'% vs prior candle';
+  $('chartChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'% · candle change';
+  $('chartChange').className=change>=0?'positive':'negative';
+  $('dayHigh').textContent=priceFmt(Math.max(...chartData.slice(-78).map(x=>x.high)));
+  $('dayLow').textContent=priceFmt(Math.min(...chartData.slice(-78).map(x=>x.low)));
+  $('mUpdated').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  $('mSession').textContent='Device local time';
+  $('mSymbol').textContent=symbol.replace('.NS','').replace('USDT','');
+  $('mExchange').textContent=market==='india'?'NSE · India':'Binance · Crypto';
+  $('chartSub').textContent=symbol+' · '+(market==='india'?'INDIA':'BINANCE');
+  $('chartName').textContent=(lists[market].find(x=>x[0]===symbol)?.[1]||symbol);
+  $('symbolIcon').textContent=(symbol[0]||'C');
+  renderWatchlist();
+ }catch(e){$('chartSource').textContent='DATA ERROR';$('chartCount').textContent='0 candles';$('apiStatus').textContent='PROVIDER ISSUE';$('apiDot').className='dot bad';$('chart').setAttribute('aria-label',e.message);$('chartSource').textContent=e.message;$('mDelay').textContent='Feed unavailable';}
+}
+async function selectSymbol(s){symbol=s;renderWatchlist();await loadChart()}
+function setMarket(m){market=m;symbol=lists[m][0][0];document.querySelectorAll('[data-market]').forEach(b=>b.classList.toggle('active',b.dataset.market===m));renderWatchlist();loadChart()}
+async function search(){const q=$('searchInput').value.trim();if(q.length<2)return;const box=$('searchResults');box.classList.add('show');box.innerHTML='<div class="result">Searching symbols…</div>';try{const d=await api('/api/search?q='+encodeURIComponent(q));const matches=(d.quotes||[]).filter(x=>market==='india'?(!x.symbol.endsWith('=X')&&!x.symbol.endsWith('-USD')):(x.type==='CRYPTOCURRENCY'||x.symbol.endsWith('-USD'))).slice(0,10);box.innerHTML=matches.length?matches.map(x=>'<button class="result" data-result="'+esc(x.symbol)+'"><span><b>'+esc(x.symbol)+'</b><br><small>'+esc(x.name)+'</small></span><small>'+esc(x.exchange||x.type||'')+'</small></button>').join(''):'<div class="result">No matching instruments returned.</div>';box.querySelectorAll('[data-result]').forEach(b=>b.addEventListener('click',()=>{let s=b.dataset.result;if(market==='india'&&!s.includes('.')&&!s.startsWith('^'))s+='.NS';if(market==='crypto')s=s.replace('-','');box.classList.remove('show');selectSymbol(s)}))}catch(e){box.innerHTML='<div class="result error">'+esc(e.message)+'</div>'}}
+async function runScan(){
+ const body=$('scanBody');body.innerHTML='<tr><td colspan="6" class="muted">Fetching candles and calculating indicators…</td></tr>';
+ const rows=lists[market].slice(0,10);
+ const results=await Promise.all(rows.map(async([s,n])=>{try{const d=await api('/api/series?'+new URLSearchParams({symbol:s,market,interval:'1d',outputsize:80}));const c=d.values||[],cl=c.map(x=>Number(x.close)).filter(Number.isFinite);if(cl.length<25)throw new Error('Not enough candles');const r=rsi(cl),av=ema(cl,20).at(-1),last=cl.at(-1);return {s,n,last,r,av,bias:structure(c.map(x=>({...x,close:Number(x.close)})))}}catch(e){return{s,n,error:e.message}}}));
+ body.innerHTML=results.map(x=>x.error?'<tr><td><span class="ticker">'+esc(x.s)+'</span><span class="sub">'+esc(x.n)+'</span></td><td colspan="5" class="muted">Data unavailable</td></tr>':'<tr data-open="'+esc(x.s)+'"><td><span class="ticker">'+esc(x.s.replace('.NS','').replace('USDT',''))+'</span><span class="sub">'+esc(x.n)+'</span></td><td>'+priceFmt(x.last)+'</td><td>'+(x.r>=50?'<span class="positive">':'<span class="negative">')+fmt(x.r)+' RSI</span></td><td>'+fmt(x.r)+'</td><td>'+priceFmt(x.av)+'</td><td><span class="pill '+(x.bias.startsWith('BULL')?'bull':x.bias.startsWith('BEAR')?'bear':'neutral')+'">'+esc(x.bias)+'</span></td></tr>').join('');
+ body.querySelectorAll('[data-open]').forEach(row=>row.addEventListener('click',()=>selectSymbol(row.dataset.open)));
+}
+document.querySelectorAll('[data-market]').forEach(b=>b.addEventListener('click',()=>setMarket(b.dataset.market)));
+document.querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>{tf=b.dataset.tf;document.querySelectorAll('[data-tf]').forEach(x=>x.classList.toggle('active',x===b));loadChart()}));
+$('searchBtn').addEventListener('click',search);$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+$('emaBtn').addEventListener('click',()=>{showEma=!showEma;emaSeries.applyOptions({visible:showEma});$('emaBtn').classList.toggle('on',showEma)});
+$('volBtn').addEventListener('click',()=>{showVolume=!showVolume;volumeSeries.applyOptions({visible:showVolume});$('volBtn').classList.toggle('on',showVolume)});
+$('refreshBtn').addEventListener('click',loadChart);$('scanBtn').addEventListener('click',runScan);
+initChart();renderWatchlist();loadChart();runScan();
+refreshHandle=setInterval(()=>{if(market==='crypto')loadChart()},30000);
+})();
 </script>
 </body></html>
