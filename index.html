@@ -62,6 +62,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 30px;display:flex;justify
 <button type="submit">UNLOCK ↗</button>
 </form>
 <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+<a id="terminalLink" href="terminal.html" style="display:none;color:#eee;font:10px ui-monospace,monospace;letter-spacing:.12em;text-decoration:none;border:1px solid #555;padding:13px 15px;margin-top:10px">OPEN MARKET TERMINAL ↗</a>
 <div class="gate-note">Early access preview. This front-end code gate is for a visual prototype only; it does not protect private content or replace server-side authentication.</div>
 </div>
 </div>
@@ -97,6 +98,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 30px;display:flex;justify
     if (code === "0011") {
       $("feedback").textContent = "CODE ACCEPTED — PREVIEW GATE OPEN.";
       $("feedback").style.color = "#e8e8e4";
+      $("terminalLink").style.display = "inline-block";
       sessionStorage.setItem("chromechart_preview_unlocked", "1");
       $("accessCode").value = "";
     } else {
