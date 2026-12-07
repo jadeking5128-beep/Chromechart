@@ -1,12 +1,12 @@
 (()=>{'use strict';
 const API='https://chromechart-api.onrender.com/api';
 const $=id=>document.getElementById(id);
-const state={exchange:'NSE',kind:'INDEX',query:'',items:[],busy:false,configured:false};
+const state={exchange:'XNAS',kind:'INDEX',query:'',items:[],busy:false,configured:false};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function setMeta(message){$('marketDirectoryStatus').textContent=message}
 function render(){
  const body=$('marketDirectoryRows');
- if(!state.items.length){body.innerHTML='<tr><td colspan="4"><div class="market-dir-empty">No matching records in the connected catalogue. Search for a company or ticker to query the public symbol search. The full exchange master is enabled after an authorized NSE/BSE reference-data import.</div></td></tr>';return}
+ if(!state.items.length){body.innerHTML='<tr><td colspan="4"><div class="market-dir-empty">No matching records in the global catalogue. Listings are activated only after authorized reference-data import and provider-symbol verification.</div></td></tr>';return}
  body.innerHTML=state.items.map(x=>{const chart=x.chart_symbol||x.chartSymbol||'';return '<tr><td><b class="sym">'+esc(x.symbol)+'</b><span class="sub">'+esc(x.display_name||x.name||'')+'</span></td><td>'+esc(x.exchange||state.exchange)+'</td><td>'+esc(x.series||x.category||x.instrument_type||'—')+'</td><td><button data-open="'+esc(chart)+'" '+(!chart?'disabled':'')+'>OPEN CHART</button></td></tr>'}).join('');
  body.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{const symbol=b.dataset.open;if(!symbol)return;const picker=$('symbolSelect');let opt=[...picker.options].find(o=>o.value===symbol);if(!opt){opt=new Option(symbol+' · DIRECTORY',symbol);picker.add(opt)}picker.value=symbol;picker.dispatchEvent(new Event('change'));location.hash='#chartSection'}));
 }
