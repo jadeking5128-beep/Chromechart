@@ -21,9 +21,9 @@ The frontend calls the Render API service. No API key is required by the current
 | Market | Source | Important limitation |
 | --- | --- | --- |
 | Indian equities | Yahoo Finance public chart endpoint | Unofficial; may be delayed, incomplete, throttled, or unavailable. Not licensed NSE/BSE real-time data. |
-| Digital assets | Binance public market-data REST endpoints | Supported pairs only; availability may vary by region and provider policy. |
+| Digital assets | Kraken public spot market-data REST endpoints | Supported USD pairs only; public endpoints have no API key requirement, but availability and reuse terms are provider-controlled. |
 
-Public endpoints are not guaranteed feeds. Do not describe the data as exchange-certified or universally real-time. Public data access does not automatically grant redistribution or commercial display rights.
+Public endpoints are not guaranteed feeds. Do not describe the data as exchange-certified or universally real-time. Kraken's public endpoints are accessible without an account or API key, but that does not establish permission for commercial redistribution. Obtain written confirmation of data-display rights before a public commercial launch. Public data access does not automatically grant redistribution or commercial display rights.
 
 ## Architecture
 
