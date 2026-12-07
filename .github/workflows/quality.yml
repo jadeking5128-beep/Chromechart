@@ -23,7 +23,7 @@ jobs:
       - name: Check API syntax
         run: |
           node --check api-server/server.js
-          node --check api-server/providers/xignite.js
+          node --check api-server/providers/kraken.js
       - name: Check browser script syntax
         run: |
           node - <<'NODE'
