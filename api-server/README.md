@@ -1,35 +1,36 @@
 # ChromeChart API service
 
-This directory contains the Node.js API proxy deployed as the separate Render web service `chromechart-api`.
+The production frontend uses this Node.js API service hosted on Render:
 
-## Required environment variable
+- Production API: https://chromechart-api.onrender.com
+- Health: GET /api/health
+- Search: GET /api/search?q=...
+- Quote: GET /api/quote?symbol=RELIANCE.NS&market=india
+- Batch quotes: GET /api/quotes?symbols=RELIANCE.NS,TCS.NS&market=india (1–10 symbols)
+- OHLCV: GET /api/series?symbol=RELIANCE.NS&market=india&interval=1d&outputsize=300
 
-Set this on the **chromechart-api web service** in Render:
+## Data providers
 
-- `TWELVE_DATA_API_KEY`: your private Twelve Data API key.
-- `ALLOWED_ORIGINS` (optional): comma-separated browser origins. Defaults include the production Vercel domain, the static Render domain, and localhost development origins.
+- Indian equities: Yahoo Finance's public chart endpoint. This is unofficial, may be delayed, throttled, incomplete, or unavailable, and is not a licensed NSE/BSE real-time feed.
+- Digital assets: Binance public market-data REST endpoints, quoted in USDT for supported pairs. Availability and access may vary by region and provider policy.
 
-Do not put the API key in `terminal.html`, any browser-side JavaScript, GitHub, or a public issue.
+No API key is required by the current implementation. Do not add secrets to browser code or commit credentials to this repository.
 
-## Commands
+## Operations and limits
+
+The service is a Node.js HTTP API. Render configuration:
 
 - Build: `npm --prefix api-server install --omit=dev`
 - Start: `npm --prefix api-server start`
+- Node.js: 20 or later
+- Port: Render's `PORT` environment variable
+- CORS: `ALLOWED_ORIGINS` is an optional comma-separated allowlist. The default includes the ChromeChart production origin.
+- Cache: short-lived in-memory response caching
+- Throttle: basic per-client request limiting
+- Timeouts: upstream data requests are bounded
 
-## Routes
+The free Render service may spin down while idle; the first request after inactivity can take longer.
 
-- `GET /api/health` — service status and whether a key is configured (never returns the key).
-- `GET /api/search?q=...` — provider symbol search.
-- `GET /api/catalog?type=stocks|etfs&symbol=...` — bounded catalog lookup; a symbol, country, or exchange filter is required.
-- `GET /api/quote?symbol=...` — single quote.
-- `GET /api/quotes?symbols=AAPL,MSFT` — quote batch, limited to ten symbols.
-- `GET /api/series?symbol=AAPL&interval=1day&outputsize=300` — validated OHLCV time series.
-- `GET /api/usage` — provider API usage summary.
+## Important limitations
 
-The API applies short-lived in-memory caching, basic per-IP throttling, input validation, timeout handling, and CORS origin checks. Render's free web service can spin down while idle, so the first request may be slower.
-
-## Current scope and limitations
-
-This is a market-data proxy and educational research terminal, not an execution system. The Twelve Data plan controls which instruments, exchanges, intraday intervals, real-time feeds, and display/redistribution rights are available. The Basic individual plan is for internal/non-display use and must not be used to publish market data to external users. Confirm the correct commercial/display licence before making the data publicly available.
-
-The current screener scans up to ten symbols in the user's local watchlist. Watchlists and chart settings are stored in browser local storage, not a shared database.
+This is an educational market-structure research interface, not a brokerage or execution system. It does not place orders, connect to broker accounts, or guarantee data completeness, accuracy, latency, or availability. Public endpoints are not a substitute for exchange-licensed data. Confirm the provider's terms and applicable exchange display/redistribution permissions before using data in a public commercial product.
