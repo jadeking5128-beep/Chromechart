@@ -14,7 +14,10 @@ ChromeChart is a global market research and charting terminal. The interface is 
 - Initial exchange metadata spans North America, Europe, Asia-Pacific, South America and Africa.
 - Global equities, ETFs, ADRs, REITs and indices are supported by the catalogue model.
 - Delayed data is the planned production data model.
-- A market-data provider is not yet production-enabled. Equity price and candle endpoints are intentionally gated until a licensed provider adapter and display permissions are verified.
+- Global equity charts are displayed through the embedded TradingView public widget. The widget is display-only; ChromeChart does not extract its chart data for scanner calculations.
+- The widget has its own symbol search for markets it supports. The app's dropdown remains a curated starter list until an authorized global reference catalogue is provisioned.
+- Global equity quotes, candles and scanner calculations remain gated until a separately licensed programmatic data feed, exchange entitlements and permitted use are verified.
+- Crypto charts and the configured crypto scanner use Kraken's public OHLC endpoints. This is a separate data path from global equities.
 - The curated symbol list in the interface is navigation scaffolding, not a complete or authoritative exchange listing.
 
 ## Architecture
@@ -98,6 +101,6 @@ Set these Render secrets only after the vendor account and permitted display ter
 - `XIGNITE_API_TOKEN`
 - `MARKET_DATA_LICENSE_CONFIRMED=true` (only after written permission for the intended public display, caching and redistribution)
 
-The backend verifies provider authentication through its exchange-list operation, requires the global catalogue and at least one verified provider mapping, and still validates each requested instrument. API tokens remain server-side. Do not enable `ALLOW_UNOFFICIAL_MARKET_DATA` for public production.
+The backend verifies provider authentication through its exchange-list operation, requires the global catalogue and at least one verified provider mapping, and still validates each requested instrument. API tokens remain server-side. The former unofficial Yahoo Finance fallback has been removed. TradingView widget data is not used as an API feed or as input to scanner calculations.
 
 Provider references: [Global delayed stock quotes](https://www.xignite.com/Product/global-stock-quote-data) · [Global historical prices](https://www.xignite.com/product/historical-stock-prices) · [Developer portal](https://developer.quodd.com/).
