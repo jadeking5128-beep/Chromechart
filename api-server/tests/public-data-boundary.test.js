@@ -52,3 +52,34 @@ test('Xignite candle normalization sorts bars by source timestamp', () => {
   assert.equal(result.length, 2);
   assert.ok(result[0].time < result[1].time);
 });
+
+
+const supabaseAccess = require('../providers/supabase-access');
+
+test('Supabase catalogue reads prefer the public anon key', () => {
+  const credentials = supabaseAccess.getCredentials('GET', {
+    SUPABASE_URL: 'https://example.supabase.co/',
+    SUPABASE_ANON_KEY: 'anon-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key'
+  });
+  assert.deepEqual(credentials, { base: 'https://example.supabase.co', key: 'anon-key' });
+});
+
+test('Supabase writes require the service-role key', () => {
+  assert.equal(supabaseAccess.getCredentials('POST', {
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_ANON_KEY: 'anon-key'
+  }), null);
+  assert.deepEqual(supabaseAccess.getCredentials('POST', {
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_ANON_KEY: 'anon-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key'
+  }), { base: 'https://example.supabase.co', key: 'service-key' });
+});
+
+test('Supabase read access retains service-role compatibility when no anon key is set', () => {
+  assert.deepEqual(supabaseAccess.getCredentials('GET', {
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key'
+  }), { base: 'https://example.supabase.co', key: 'service-key' });
+});
