@@ -1,0 +1,12 @@
+{
+  "name": "chromechart-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Server-side Twelve Data proxy for ChromeChart",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}
