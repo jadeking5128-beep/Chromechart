@@ -68,6 +68,21 @@ test('global exchange and catalogue routes fail closed without database configur
   }
 });
 
+test('global symbol search uses the authorized catalogue, not a public scraping fallback', async () => {
+  const response = await fetch(base + '/api/search?q=Apple');
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.configured, false);
+  assert.deepEqual(body.quotes, []);
+});
+
+test('invalid exchange MICs are rejected', async () => {
+  const response = await fetch(base + '/api/instruments?exchange=NSE&type=EQUITY');
+  const body = await response.json();
+  assert.equal(response.status, 400);
+  assert.match(body.error, /four-character MIC/);
+});
+
 test('global price history is disabled until a licensed provider is integrated', async () => {
   const response = await fetch(base + '/api/series?symbol=AAPL&market=global&interval=1d');
   const body = await response.json();
