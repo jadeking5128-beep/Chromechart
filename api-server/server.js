@@ -133,14 +133,6 @@ async function krakenQuote(symbol) {
     currency: 'USD'
   };
 }
-async function yahooSearch(q) {
-  return cached('search:' + q.toLowerCase(), 3600000, async () => {
-    const data = await jsonFetch('https://query1.finance.yahoo.com/v1/finance/search?' + new URLSearchParams({ q, quotesCount: '15', newsCount: '0' }));
-    return { quotes: (data.quotes || []).filter(x => ['EQUITY','ETF','INDEX','CRYPTOCURRENCY'].includes(x.quoteType)).map(x => ({
-      symbol: x.symbol, name: x.shortname || x.longname || x.symbol, exchange: x.exchange, type: x.quoteType, quoteType: x.quoteType, currency: x.currency, source: 'Yahoo Finance symbol search (unofficial reference-only)'
-    })) };
-  });
-}
 async function quote(symbol, market) {
   if (market === 'crypto' || /^[A-Z0-9]{5,}USDT$/.test(symbol) || /^[A-Z0-9]{3,}USD$/.test(symbol)) return krakenQuote(symbol);
   const s = symbol.includes('.') || symbol.startsWith('^') ? symbol : symbol.toUpperCase();
@@ -306,7 +298,14 @@ const server = http.createServer(async (req, res) => {
       mappingAvailable = Array.isArray(mappings) && mappings.length > 0;
     } catch (_) {}
     const licenseConfirmed = process.env.MARKET_DATA_LICENSE_CONFIRMED === 'true';
-    const providerReady = xignite.configured() && catalogueConnected && mappingAvailable;
+    let providerAuthValid = false;
+    if (xignite.configured()) {
+      try {
+        const probe = await cached('xignite:list-exchanges', 300000, () => xignite.request('ListExchanges'));
+        providerAuthValid = !!probe;
+      } catch (_) {}
+    }
+    const providerReady = xignite.configured() && providerAuthValid && catalogueConnected && mappingAvailable;
     return send(res, 200, {
       status: providerReady ? 'delayed_provider_ready' : 'provider_not_production_ready',
       provider: process.env.MARKET_DATA_PROVIDER || null,
@@ -314,9 +313,10 @@ const server = http.createServer(async (req, res) => {
       delayClassification: 'provider-reported; exchange entitlements may differ',
       catalogueConnected,
       mappingAvailable,
+      providerAuthValid,
       licensedDisplayConfirmed: licenseConfirmed,
       priceFeedReady: providerReady,
-      note: providerReady ? 'Delayed provider adapter and catalogue are configured. Per-instrument entitlement and freshness are still checked on each response.' : 'Connect the licensed Xignite global delayed-data feed, confirm display rights, and import verified provider mappings.'
+      note: providerReady ? 'Delayed provider authentication and catalogue mappings are available. Per-instrument entitlement and freshness are still checked on each response.' : 'Connect the licensed Xignite global delayed-data feed, confirm display rights, and import verified provider mappings.'
     }, corsOrigin);
   }
   if (url.pathname === '/api/exchanges') {
@@ -446,4 +446,4 @@ const server = http.createServer(async (req, res) => {
     return send(res, err.status || 502, { error: message.slice(0, 220) }, corsOrigin);
   }
 });
-server.listen(PORT, '0.0.0.0', () => console.log('ChromeChart free-data API listening on port ' + PORT));
+server.listen(PORT, '0.0.0.0', () => console.log('ChromeChart global market-data API listening on port ' + PORT));
