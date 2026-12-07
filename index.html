@@ -1,113 +1,66 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080808">
-<title>CHROMECHART — Access Window</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d13">
+<title>ChromeChart — Market Structure Scanner</title>
 <style>
-:root{color-scheme:dark;--bg:#080808;--panel:#101010;--line:#292929;--muted:#777;--white:#f2f2f0;--soft:#b8b8b4}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--white);font-family:Inter,Arial,Helvetica,sans-serif;min-height:100vh;overflow-x:hidden}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
-.noise{position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:5;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E")}
-header{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,76px);position:relative;z-index:2}
-.brand{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:800;letter-spacing:.19em}.mark{width:27px;height:27px;border:1px solid #777;border-radius:50%;display:grid;place-items:center;font-size:11px}
-.header-right{font:10px/1.4 ui-monospace,monospace;color:var(--soft);letter-spacing:.14em;display:flex;align-items:center;gap:10px}.dot{width:6px;height:6px;border-radius:50%;background:#ddd;box-shadow:0 0 12px #fff;animation:pulse 1.8s infinite}
-main{width:min(1180px,90vw);margin:0 auto;position:relative;z-index:1}.hero{min-height:calc(100vh - 76px);display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:clamp(35px,7vw,110px);padding:75px 0 90px}
-.eyebrow{font:10px/1.5 ui-monospace,monospace;color:var(--soft);letter-spacing:.2em;text-transform:uppercase;display:flex;align-items:center;gap:12px}.eyebrow:before{content:"";width:28px;height:1px;background:#aaa}
-h1{font-size:clamp(54px,8vw,112px);line-height:.88;letter-spacing:-.085em;margin:28px 0 25px;font-weight:750}h1 span{display:block;color:#777}
-.intro{max-width:440px;color:#92928e;font-size:14px;line-height:1.8;margin:0 0 34px}.meta{display:flex;gap:24px;flex-wrap:wrap;color:#777;font:10px ui-monospace,monospace;letter-spacing:.1em}.meta b{color:#ddd;font-weight:500}
-.count-panel{border:1px solid #303030;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.008));padding:clamp(24px,4vw,42px);position:relative;overflow:hidden;box-shadow:0 30px 100px #0008;animation:rise .9s both}
-.count-panel:before{content:"";position:absolute;width:320px;height:320px;border:1px solid #ffffff0c;border-radius:50%;right:-140px;top:-180px;box-shadow:0 0 0 35px #ffffff05,0 0 0 70px #ffffff03}
-.panel-top{display:flex;justify-content:space-between;align-items:center;color:#858581;font:9px ui-monospace,monospace;letter-spacing:.16em;padding-bottom:22px;border-bottom:1px solid var(--line)}
-.timer{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:38px 0 28px}.unit{text-align:left}.number{font:clamp(34px,5vw,56px)/1 ui-monospace,monospace;letter-spacing:-.08em}.unit-label{font:9px ui-monospace,monospace;color:#747470;letter-spacing:.17em;margin-top:12px}
-.progress-track{height:2px;background:#292929;overflow:hidden}.progress-fill{height:100%;width:0;background:#eee;transition:width .7s ease}
-.launch-row{display:flex;justify-content:space-between;margin-top:14px;font:9px ui-monospace,monospace;color:#73736f;letter-spacing:.12em}
-.access{border-top:1px solid var(--line);padding-top:26px;margin-top:10px}.access-label{display:flex;justify-content:space-between;color:#aaa;font:10px ui-monospace,monospace;letter-spacing:.14em;margin-bottom:15px}
-.access-form{display:flex;gap:9px}.access-form input{min-width:0;flex:1;background:#080808;border:1px solid #353535;color:white;padding:15px 16px;font:14px ui-monospace,monospace;letter-spacing:.35em;outline:none;transition:border .25s}.access-form input:focus{border-color:#aaa}.access-form button{background:#eee;color:#080808;border:0;padding:0 22px;font:10px ui-monospace,monospace;letter-spacing:.12em;cursor:pointer;transition:background .25s,transform .25s}.access-form button:hover{background:#fff;transform:translateY(-2px)}
-.feedback{height:18px;margin:10px 0 0;font:10px ui-monospace,monospace;color:#a7a7a2}.gate-note{font-size:10px;color:#666;line-height:1.6;margin-top:12px}
-.chart-strip{height:100px;position:absolute;left:0;right:0;bottom:0;opacity:.22;pointer-events:none}.chart-strip svg{width:100%;height:100%}
-footer{border-top:1px solid var(--line);padding:20px 0 30px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:#666;font:9px ui-monospace,monospace;letter-spacing:.1em;position:relative;z-index:1}
-@keyframes pulse{50%{opacity:.35;box-shadow:0 0 2px #fff}}@keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:800px){.hero{grid-template-columns:1fr;gap:45px;padding:65px 0 80px;min-height:auto}.copy{padding-top:12px}h1{font-size:clamp(60px,16vw,100px)}.count-panel{max-width:600px}.chart-strip{height:65px}}
-@media(max-width:430px){header{height:64px;padding:0 18px}.brand{font-size:11px}.header-right{font-size:8px}.timer{gap:5px}.number{font-size:34px}.unit-label{font-size:8px}.access-form button{padding:0 14px}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+:root{color-scheme:dark;--bg:#090d13;--panel:#0e141d;--panel2:#131b26;--line:#202b38;--muted:#8995a5;--white:#edf3fa;--green:#20d99a;--cyan:#35c9df;--red:#f05b79;--amber:#f4bd4e}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -25%,#142331 0,transparent 55%),var(--bg);color:var(--white);font-family:Inter,ui-sans-serif,system-ui,Arial,sans-serif;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;background-image:linear-gradient(#8ba1b30b 1px,transparent 1px),linear-gradient(90deg,#8ba1b30b 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(#000,transparent 90%)}
+header{height:76px;position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,58px);background:#090d13eF;border-bottom:1px solid var(--line);backdrop-filter:blur(18px)}
+.brand{display:flex;align-items:center;gap:13px;font-size:19px;font-weight:850;letter-spacing:-.055em}.mark{width:30px;height:30px;position:relative}.mark i{position:absolute;left:0;height:6px;border-radius:5px;background:var(--green)}.mark i:nth-child(1){top:2px;width:29px}.mark i:nth-child(2){top:12px;width:23px;background:var(--cyan)}.mark i:nth-child(3){top:22px;width:17px;background:var(--red)}
+.header-right{display:flex;align-items:center;gap:20px}.market-status{font:10px ui-monospace,monospace;letter-spacing:.12em;color:var(--muted);display:flex;align-items:center;gap:9px}.pulse{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px #f4bd4e88}
+.menu{border:0;background:transparent;color:#dce5ef;font-size:23px;cursor:pointer}
+main{width:min(1160px,92vw);margin:auto;position:relative;z-index:1;padding:40px 0 70px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid #1d554c;background:#0c2a28;border-radius:30px;color:#4ee0c2;font-size:13px;font-weight:700}
+h1{font-size:clamp(46px,7vw,82px);line-height:.94;letter-spacing:-.075em;margin:27px 0 35px;font-weight:850}h1 span{display:block;background:linear-gradient(95deg,var(--green),var(--cyan));background-clip:text;color:transparent}
+.panel{background:linear-gradient(145deg,#101720,#0d131b);border:1px solid var(--line);border-radius:30px;box-shadow:0 24px 70px #0004;overflow:hidden}
+.overview{padding:26px 28px 24px;margin-bottom:28px}.overview-head{display:grid;grid-template-columns:190px 1fr;gap:20px;align-items:center;margin-bottom:22px}.big-number{font-size:clamp(48px,7vw,76px);font-weight:850;letter-spacing:-.08em;color:#8392a5}.overview h2,.rank-head h2,.zone-head h2{font-size:27px;line-height:1.12;letter-spacing:-.055em;margin:0 0 8px}.overview p,.rank-head p,.zone-head p{font-size:16px;color:#9ca8b7;line-height:1.5;margin:0}
+.chart-visual{background:#111821;border:1px solid #202c38;border-radius:22px;padding:20px;position:relative;min-height:280px}.chart-title{display:flex;justify-content:space-between;align-items:center;font-weight:750;margin-bottom:8px}.bull{color:var(--green)}.bear{color:var(--red)}.distribution{width:100%;height:190px;display:block}.legend{display:flex;gap:20px;justify-content:flex-end;color:var(--muted);font-size:12px}
+.section-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:28px 0}.rank-panel{padding:24px}.rank-head{display:grid;grid-template-columns:105px 1fr;gap:14px;align-items:center;margin-bottom:22px}.rank-number{font-size:68px;line-height:1;font-weight:850;letter-spacing:-.08em;color:#8794a5}
+.live-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 20px;font:11px ui-monospace,monospace;color:#9aa6b5}.live-label{color:var(--amber);display:flex;align-items:center;gap:7px}.live-label:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--amber)}.sample{padding:6px 10px;background:#192330;border-radius:9px;color:#9ba9b8}.progress{height:4px;background:#27313e;border-radius:5px;flex:1;min-width:60px;overflow:hidden}.progress i{display:block;width:24%;height:100%;background:linear-gradient(90deg,var(--green),var(--cyan))}
+.rank-columns{display:grid;grid-template-columns:1fr 1fr;gap:18px}.column-title{font-weight:800;margin:0 0 12px 4px;font-size:14px}.stock{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 14px;border:1px solid #26313e;border-radius:16px;background:#121a24;margin-bottom:9px;min-height:63px}.stock strong{display:block;font-size:15px}.stock small{display:block;color:var(--muted);font:10px ui-monospace,monospace;margin-top:6px}.stock .value{font:700 13px ui-monospace,monospace;color:var(--muted)}.empty{padding:16px;border:1px dashed #344252;border-radius:15px;color:#8d9aaa;font-size:12px;line-height:1.6}
+.zone-panel{padding:26px;border-color:#17624f;box-shadow:0 20px 70px #00bd8520}.zone-head{display:grid;grid-template-columns:58px 1fr;gap:16px;align-items:center;margin-bottom:22px}.zone-num{font-size:66px;line-height:1;font-weight:850;background:linear-gradient(130deg,var(--green),var(--cyan));background-clip:text;color:transparent}
+.zone-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0;color:#a8b5c2;font:12px ui-monospace,monospace}.zone-meta b{font:700 13px system-ui;color:#eaf2f7}.tag{padding:7px 10px;border-radius:12px;background:#182331;color:#a8b5c2}.tag.green{background:#0c3028;color:var(--green)}
+.candle-box{background:#0b1118;border:1px solid #24313c;border-radius:18px;padding:15px;overflow:hidden}.candle-box svg{width:100%;height:auto;display:block}.chart-caption{font-size:11px;color:#8392a2;line-height:1.6;margin:12px 0 0}
+.scope{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}.scope span{padding:9px 13px;border:1px solid #273340;border-radius:20px;color:#aab6c4;font-size:11px}
+.disclaimer{font-size:11px;color:#748293;line-height:1.7;margin:25px 4px 0}footer{border-top:1px solid var(--line);padding:22px 4vw;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#758293;font:10px ui-monospace,monospace;letter-spacing:.08em;position:relative;z-index:1}
+@media(max-width:800px){main{padding-top:30px}.section-grid{grid-template-columns:1fr}.overview-head{grid-template-columns:125px 1fr}.overview{padding:22px}.rank-panel{padding:21px}.overview h2,.rank-head h2,.zone-head h2{font-size:23px}}
+@media(max-width:520px){header{height:66px}.brand{font-size:17px}.market-status{font-size:8px}.header-right{gap:10px}main{width:92vw}h1{font-size:53px;margin:23px 0 28px}.overview-head{grid-template-columns:1fr;gap:2px}.big-number{font-size:55px}.chart-visual{padding:14px;min-height:240px}.distribution{height:165px}.rank-columns{gap:10px}.stock{padding:10px 9px;display:block}.stock .value{margin-top:7px}.rank-head{grid-template-columns:75px 1fr}.rank-number{font-size:55px}.zone-panel{padding:18px}.zone-head{grid-template-columns:46px 1fr}.zone-num{font-size:54px}.zone-meta{font-size:10px}}
+@media(prefers-reduced-motion:no-preference){.panel{animation:rise .65s both}.section-grid .panel:nth-child(2){animation-delay:.08s}.zone-panel{animation-delay:.14s}@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}}
 </style>
 </head>
 <body>
-<div class="noise"></div>
-<header><div class="brand"><div class="mark">C</div>CHROMECHART</div><div class="header-right"><span class="dot"></span> SYSTEM PRE-LAUNCH</div></header>
+<header><div class="brand"><span class="mark"><i></i><i></i><i></i></span>ChromeChart</div><div class="header-right"><span class="market-status"><i class="pulse"></i> DATA ENGINE NOT CONNECTED</span><button class="menu" aria-label="Menu">☰</button></div></header>
 <main>
-<section class="hero">
-<div class="copy">
-<div class="eyebrow">MARKET INTELLIGENCE / 001</div>
-<h1>READ THE<br><span>MARKET.</span></h1>
-<p class="intro">A new market research experience is taking shape. Clearer visualisations, structured analysis, and a focused workspace — built for people who want to understand the data.</p>
-<div class="meta"><span>STATUS <b>IN DEVELOPMENT</b></span><span>RELEASE <b>19 DEC 2026</b></span></div>
-</div>
-<div class="count-panel">
-<div class="panel-top"><span>01 / RELEASE WINDOW</span><span>CC—001</span></div>
-<div class="timer" aria-label="Time until release">
-<div class="unit"><div class="number" id="days">12</div><div class="unit-label">DAYS</div></div>
-<div class="unit"><div class="number" id="hours">00</div><div class="unit-label">HOURS</div></div>
-<div class="unit"><div class="number" id="minutes">00</div><div class="unit-label">MINUTES</div></div>
-<div class="unit"><div class="number" id="seconds">00</div><div class="unit-label">SECONDS</div></div>
-</div>
-<div class="progress-track"><div class="progress-fill" id="progress"></div></div>
-<div class="launch-row"><span>COUNTDOWN ACTIVE</span><span id="percent">0% COMPLETE</span></div>
-<div class="access">
-<div class="access-label"><span>EARLY ACCESS</span><span>AUTH / 001</span></div>
-<form class="access-form" id="accessForm">
-<input id="accessCode" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="ENTER CODE" aria-label="Early access code" required>
-<button type="submit">UNLOCK ↗</button>
-</form>
-<div class="feedback" id="feedback" role="status" aria-live="polite"></div>
-<a id="terminalLink" href="terminal.html" style="display:none;color:#eee;font:10px ui-monospace,monospace;letter-spacing:.12em;text-decoration:none;border:1px solid #555;padding:13px 15px;margin-top:10px">OPEN MARKET TERMINAL ↗</a>
-<div class="gate-note">Early access preview. This front-end code gate is for a visual prototype only; it does not protect private content or replace server-side authentication.</div>
-</div>
-</div>
+<div class="eyebrow">⌁ &nbsp; MARKET STRUCTURE SCANNER</div>
+<h1>Small capital.<span>Clearer structure.</span></h1>
+<section class="panel overview">
+<div class="overview-head"><div class="big-number">200+</div><div><h2>Indian F&amp;O universe</h2><p>Designed to scan NSE derivatives stocks for market structure, order blocks and liquidity areas. Live scanning is not active yet.</p></div></div>
+<div class="chart-visual"><div class="chart-title"><span>Market structure distribution</span><span class="bear">ENGINE OFFLINE</span></div>
+<svg class="distribution" viewBox="0 0 720 220" role="img" aria-label="Illustrative bullish and bearish distribution graphic"><line x1="18" y1="112" x2="702" y2="112" stroke="#34404c" stroke-width="1.5"/><line x1="360" y1="18" x2="360" y2="200" stroke="#34404c" stroke-dasharray="4 7"/><g id="dots"></g><g fill="none" stroke-width="3"><circle cx="46" cy="112" r="12" stroke="#f05b79"/><circle cx="78" cy="112" r="12" stroke="#f05b79"/><circle cx="110" cy="112" r="12" stroke="#f05b79"/><circle cx="610" cy="112" r="12" stroke="#20d99a"/><circle cx="642" cy="112" r="12" stroke="#20d99a"/><circle cx="674" cy="112" r="12" stroke="#20d99a"/></g><text x="18" y="205" fill="#f05b79" font-size="16" font-weight="700">Bearish side</text><text x="702" y="205" text-anchor="end" fill="#20d99a" font-size="16" font-weight="700">Bullish side</text></svg>
+<div class="legend"><span>● Illustrative only</span><span>○ No live scan results</span></div></div>
 </section>
-<footer><span>CHROMECHART © 2026</span><span>BUILT FOR CLARITY. NOT FINANCIAL ADVICE.</span><span>PREVIEW BUILD / 0.1.0</span></footer>
+<div class="section-grid">
+<section class="panel rank-panel"><div class="rank-head"><div class="rank-number">20</div><div><h2>Strongest ranked first</h2><p>Top bullish structure and bearish structure candidates.</p></div></div>
+<div class="live-row"><span class="live-label">OFFLINE</span><span>—:—</span><span class="sample">DEMO LAYOUT</span><div class="progress"><i></i></div></div>
+<div class="rank-columns"><div><div class="column-title bull">↗ Bullish</div><div class="empty">Ranked stock results will appear here after a verified market feed and scanner engine are connected.</div></div><div><div class="column-title bear">↘ Bearish</div><div class="empty">No bearish rankings are being generated yet. No sample prices or fabricated signals are shown.</div></div></div>
+</section>
+<section class="panel rank-panel"><div class="rank-head"><div class="rank-number">08</div><div><h2>Crypto coverage</h2><p>Major crypto pairs in the same market-structure workspace.</p></div></div>
+<div class="live-row"><span class="live-label">FEED PENDING</span><span class="sample">INDICATIVE SCOPE</span></div>
+<div class="rank-columns"><div><div class="column-title">Pairs</div><div class="stock"><strong>BTC / USDT</strong><small>Bitcoin</small></div><div class="stock"><strong>ETH / USDT</strong><small>Ethereum</small></div><div class="stock"><strong>SOL / USDT</strong><small>Solana</small></div><div class="stock"><strong>BNB / USDT</strong><small>BNB</small></div></div><div><div class="column-title">More pairs</div><div class="stock"><strong>XRP / USDT</strong><small>XRP</small></div><div class="stock"><strong>ADA / USDT</strong><small>Cardano</small></div><div class="stock"><strong>DOGE / USDT</strong><small>Dogecoin</small></div><div class="stock"><strong>LINK / USDT</strong><small>Chainlink</small></div></div></div>
+</section>
+</div>
+<section class="panel zone-panel"><div class="zone-head"><div class="zone-num">1</div><div><h2>One clear zone</h2><p>Inspect order blocks, support, resistance and liquidity on a single instrument chart.</p></div></div>
+<div class="zone-meta"><b>Chart preview</b><span class="tag">ILLUSTRATIVE</span><span class="tag green">NO LIVE LEVELS</span></div>
+<div class="candle-box"><svg viewBox="0 0 900 360" role="img" aria-label="Illustrative candlestick chart showing hypothetical order block, support, resistance and liquidity zones"><defs><linearGradient id="glow" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#20d99a" stop-opacity=".22"/><stop offset="1" stop-color="#20d99a" stop-opacity="0"/></linearGradient></defs><g stroke="#263441" stroke-dasharray="4 8"><line x1="10" y1="70" x2="890" y2="70"/><line x1="10" y1="170" x2="890" y2="170"/><line x1="10" y1="270" x2="890" y2="270"/></g><line x1="12" y1="55" x2="888" y2="55" stroke="#8493a3" stroke-dasharray="8 8"/><text x="18" y="43" fill="#9ba9b8" font-size="17">Resistance · illustrative</text><rect x="300" y="190" width="570" height="42" fill="#20d99a" fill-opacity=".13" stroke="#20d99a" stroke-width="2"/><text x="310" y="218" fill="#20d99a" font-size="18" font-weight="700">Potential order-block zone</text><line x1="12" y1="285" x2="888" y2="285" stroke="#8291a1" stroke-dasharray="8 8"/><text x="18" y="309" fill="#9ba9b8" font-size="17">Support · illustrative</text><line x1="12" y1="330" x2="888" y2="330" stroke="#f4bd4e" stroke-width="3" stroke-dasharray="10 8"/><text x="18" y="352" fill="#f4bd4e" font-size="17">Liquidity area · illustrative</text><g id="candles"></g></svg><p class="chart-caption">Schematic only. These zones are not calculated from current prices. Instrument-specific charts and verified levels will appear when the market-data and detection services are implemented.</p></div>
+</section>
+<div class="scope"><span>NSE / BSE</span><span>Indian F&amp;O</span><span>Major indices</span><span>Crypto pairs</span><span>Order-block research</span><span>Liquidity mapping</span></div>
+<p class="disclaimer">ChromeChart is being developed as an educational market-structure research interface. It does not execute orders or provide personalised financial recommendations. Scanner outputs, when available, will need validation and should not be treated as guaranteed predictions.</p>
 </main>
-<div class="chart-strip" aria-hidden="true"><svg viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 92 L80 88 L140 95 L220 72 L280 81 L350 48 L420 66 L490 58 L560 76 L640 38 L710 52 L780 28 L850 45 L920 24 L990 47 L1060 31 L1130 58 L1200 34 L1270 43 L1340 18 L1440 28" fill="none" stroke="#eee" stroke-width="1.2"/><path d="M0 92 L80 88 L140 95 L220 72 L280 81 L350 48 L420 66 L490 58 L560 76 L640 38 L710 52 L780 28 L850 45 L920 24 L990 47 L1060 31 L1130 58 L1200 34 L1270 43 L1340 18 L1440 28 L1440 120 L0 120Z" fill="url(#g)"/><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="white" stop-opacity=".14"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs></svg></div>
+<footer><span>CHROMECHART © 2026</span><span>MARKET STRUCTURE / PREVIEW BUILD</span><span>DATA ENGINE: PENDING</span></footer>
 <script>
-(() => {
-  const launchAt = new Date("2026-12-19T17:45:05+05:30").getTime();
-  const startAt = launchAt - 12 * 24 * 60 * 60 * 1000;
-  const $ = id => document.getElementById(id);
-  function tick() {
-    const now = Date.now();
-    const remaining = Math.max(0, launchAt - now);
-    const d = Math.floor(remaining / 86400000);
-    const h = Math.floor((remaining % 86400000) / 3600000);
-    const m = Math.floor((remaining % 3600000) / 60000);
-    const s = Math.floor((remaining % 60000) / 1000);
-    $("days").textContent = String(d).padStart(2,"0");
-    $("hours").textContent = String(h).padStart(2,"0");
-    $("minutes").textContent = String(m).padStart(2,"0");
-    $("seconds").textContent = String(s).padStart(2,"0");
-    const progress = Math.min(100, Math.max(0, ((now - startAt) / (launchAt - startAt)) * 100));
-    $("progress").style.width = progress + "%";
-    $("percent").textContent = Math.floor(progress) + "% COMPLETE";
-    if (remaining === 0) $("feedback").textContent = "RELEASE WINDOW REACHED.";
-  }
-  tick(); setInterval(tick, 1000);
-  $("accessForm").addEventListener("submit", event => {
-    event.preventDefault();
-    const code = $("accessCode").value.trim();
-    if (code === "0011") {
-      $("feedback").textContent = "CODE ACCEPTED — PREVIEW GATE OPEN.";
-      $("feedback").style.color = "#e8e8e4";
-      $("terminalLink").style.display = "inline-block";
-      sessionStorage.setItem("chromechart_preview_unlocked", "1");
-      $("accessCode").value = "";
-    } else {
-      $("feedback").textContent = "INVALID CODE — TRY AGAIN.";
-      $("feedback").style.color = "#999";
-      $("accessCode").select();
-    }
-  });
-})();
+(()=>{const dots=document.getElementById('dots');for(let row=0;row<7;row++){for(let col=0;col<17;col++){const x=174+col*11+(row%2)*3;const y=110+(row-3)*13;const spread=Math.max(0,7-Math.abs(col-8));if(Math.abs(row-3)<=spread/1.8){const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',3.2);c.setAttribute('fill',row<3?'#20d99a':'#f05b79');c.setAttribute('opacity','.62');dots.appendChild(c)}}}
+const g=document.getElementById('candles');const points=[250,238,246,222,210,224,190,172,180,150,136,122,132,105,112,126,140,150,160,172,166,182,196,188,205,216,208,224,236,228];points.forEach((y,i)=>{const x=28+i*28;const up=i%3!==0;const color=up?'#20d99a':'#778596';const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('x1',x+7);line.setAttribute('x2',x+7);line.setAttribute('y1',y-17);line.setAttribute('y2',y+20);line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');g.appendChild(line);const r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('x',x);r.setAttribute('y',up?y-10:y-3);r.setAttribute('width','14');r.setAttribute('height',up?20:18);r.setAttribute('fill',color);g.appendChild(r)});})();
 </script>
-</body>
-</html>
+</body></html>
