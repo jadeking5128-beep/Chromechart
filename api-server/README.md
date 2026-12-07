@@ -1,50 +1,54 @@
-# ChromeChart API service
+# ChromeChart public-data API
 
-The production frontend uses this Node.js API service hosted on Render:
+The API runs in strict no-key mode. It uses no market-data credentials, database credentials, paid data provider, or subscription.
 
-- Production API: https://chromechart-api.onrender.com
-- Health: `GET /api/health`
-- Market-data readiness: `GET /api/market/status`
-- Search: `GET /api/search?q=...`
-- Quote: `GET /api/quote?symbol=BTCUSD&market=crypto`
-- Batch quotes: `GET /api/quotes?symbols=BTCUSD,ETHUSD&market=crypto`
-- OHLCV: `GET /api/series?symbol=BTCUSD&market=crypto&interval=1d&outputsize=300`
-- Global equity OHLCV: `GET /api/series?symbol=AAPL&exchange=XNAS&market=global&interval=1d` (licensed provider and verified mapping required)
+## Public source
 
-## Data providers
+- Kraken Spot public REST API: AssetPairs, OHLC and Ticker.
+- Kraken public market-data endpoints do not require an API key or account.
+- The application limits crypto charts and programmatic scanner data to Kraken USD-quoted spot pairs.
+- The hosted TradingView widget is loaded by the browser for equity/index chart display only. The API never retrieves, scrapes or processes widget data.
 
-- Digital assets: Kraken public spot OHLC and ticker REST endpoints, quoted in USD for configured pairs. Public endpoints do not require an API key. Data availability, rate limits and reuse rights still apply.
-- Global equities: Xignite/QUODD adapter for provider-authorized delayed quotes and chart bars. The adapter is disabled unless `MARKET_DATA_PROVIDER=xignite`, `XIGNITE_API_TOKEN` is present, and `MARKET_DATA_LICENSE_CONFIRMED=true`. A valid token alone does not establish exchange coverage or public display rights.
-- TradingView Advanced Chart is used only by the frontend as a hosted display widget when the licensed programmatic path is not ready. It is not a backend feed and must not be scraped or used for scanner calculations.
-- Yahoo Finance fallback and TradingView scraping are not part of the production data path.
+## Runtime configuration
 
-## Configuration
+Optional:
+- `PORT`: Render's assigned listening port.
+- `ALLOWED_ORIGINS`: comma-separated frontend origins.
 
-Set server-side Render environment variables only after the corresponding provider agreement is in place:
+No other environment variables are needed. Do not add provider tokens, Supabase credentials, or API-key settings.
 
-- `MARKET_DATA_PROVIDER=xignite`
-- `XIGNITE_API_TOKEN`
-- `MARKET_DATA_LICENSE_CONFIRMED=true` only after written permission for the intended public display, caching and redistribution.
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY` for read-only catalogue queries (public anon key; RLS limits reads to active catalogue rows).
-- `SUPABASE_SERVICE_ROLE_KEY` only for server-side catalogue imports; never place it in browser code.
-- `MARKET_CATALOG_IMPORT_TOKEN` for the protected import endpoints.
+## Routes
 
-Never expose service-role keys, provider tokens or import tokens in browser code or commit them to Git.
+- `GET /api/health`: service health and source mode.
+- `GET /api/market/status`: no-key source and capability status.
+- `GET /api/crypto/pairs?limit=250`: discover available USD spot pairs.
+- `GET /api/crypto/pairs?q=BTC`: filter the pair catalogue.
+- `GET /api/search?market=crypto&q=BTC`: crypto symbol search.
+- `GET /api/series?market=crypto&symbol=BTCUSD&interval=1d&outputsize=300`: normalized OHLCV candles.
+- `GET /api/quote?market=crypto&symbol=BTCUSD`: ticker snapshot.
+- `GET /api/quotes?market=crypto&symbols=BTCUSD,ETHUSD`: up to ten ticker snapshots.
+- `GET /api/catalog/status`: confirms that no external catalogue service is configured.
 
-## Operations and limits
+Equity series and quote routes return an explicit unavailable response. This prevents the scanner from treating hosted widget data as an API feed.
 
-- Build: `npm --prefix api-server install --omit=dev`
-- Start: `npm --prefix api-server start`
-- Node.js: 20 or later
-- Port: Render's `PORT` environment variable
-- CORS: `ALLOWED_ORIGINS` is an optional comma-separated allowlist.
-- Cache: short-lived in-memory response caching.
-- Throttle: basic per-client request limiting.
-- Upstream requests use bounded timeouts.
+## Data validation and limits
 
-The free Render service may spin down while idle; the first request after inactivity can take longer.
+The Kraken adapter:
+- Resolves display symbols against the live public AssetPairs catalogue.
+- Normalizes Kraken's XBT and XDG aliases to BTC and DOGE for display.
+- Rejects invalid OHLC values and impossible high/low ranges.
+- Removes duplicate candle timestamps and sorts ascending.
+- Preserves source candle timestamps and marks quote receipt time separately.
+- Caches pair metadata, candles and ticker snapshots for bounded periods.
+- Uses request timeouts and a per-client API rate limit.
 
-## Important limitations
+Kraken's OHLC endpoint provides at most 720 recent candles. ChromeChart returns at most 500 per request. Supported intervals are explicitly mapped in `providers/kraken.js`.
 
-This is an educational market-structure research interface, not a brokerage or execution system. It does not place orders, connect to broker accounts, or guarantee data completeness, accuracy, latency, or availability. Public endpoints are not a substitute for exchange-licensed data. Confirm the provider's terms and applicable exchange display/redistribution permissions before using data in a public commercial product.
+## Development
+
+```sh
+npm test
+npm start
+```
+
+The service has no order-placement, account, wallet, or brokerage routes.
