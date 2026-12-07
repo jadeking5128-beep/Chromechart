@@ -20,7 +20,9 @@ jobs:
         with:
           node-version: 22
       - name: Check API syntax
-        run: node --check api-server/server.js
+        run: |
+          node --check api-server/server.js
+          node --check api-server/providers/xignite.js
       - name: Check browser script syntax
         run: |
           node - <<'NODE'
