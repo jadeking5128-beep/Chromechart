@@ -58,35 +58,6 @@ async function jsonFetch(url, headers = {}) {
   }
   return data;
 }
-function yahooInterval(interval) {
-  const map = { '1m':'1m','2m':'2m','5m':'5m','15m':'15m','30m':'30m','60m':'60m','90m':'90m','1h':'60m','1d':'1d','5d':'1d','1wk':'1wk','1mo':'1mo','3mo':'3mo' };
-  return map[interval] || '5m';
-}
-function rangeFor(interval) {
-  if (['1m','2m'].includes(interval)) return '1d';
-  if (['5m','15m','30m','60m','90m','1h'].includes(interval)) return '5d';
-  if (interval === '1d') return '1y';
-  if (interval === '1wk') return '5y';
-  return 'max';
-}
-async function yahooSeries(symbol, interval, outputsize) {
-  return cached('yahoo:' + symbol + ':' + interval + ':' + outputsize, 30000, async () => {
-    const params = new URLSearchParams({ range: rangeFor(interval), interval: yahooInterval(interval), events: 'div,splits', includePrePost: 'false' });
-    const data = await jsonFetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?' + params);
-    const result = data?.chart?.result?.[0];
-    if (!result) throw new Error(data?.chart?.error?.description || 'No chart data returned for this symbol.');
-    const q = result.indicators?.quote?.[0] || {};
-    const rows = (result.timestamp || []).map((ts, i) => ({
-      time: ts,
-      open: q.open?.[i], high: q.high?.[i], low: q.low?.[i], close: q.close?.[i], volume: q.volume?.[i] || 0
-    })).filter(x => [x.open,x.high,x.low,x.close].every(Number.isFinite));
-    return {
-      meta: { symbol: result.meta?.symbol || symbol, currency: result.meta?.currency, exchange: result.meta?.exchangeName, timezone: result.meta?.exchangeTimezoneName, regularMarketPrice: result.meta?.regularMarketPrice, previousClose: result.meta?.chartPreviousClose, source: 'Yahoo Finance public chart endpoint (unofficial preview)', delayed: true, dataStatus: 'unverified' },
-      values: rows.slice(-Math.max(50, Math.min(500, outputsize))).map(x => ({ ...x, datetime: new Date(x.time * 1000).toISOString() })),
-      status: 'ok'
-    };
-  });
-}
 function krakenPair(symbol) {
   const normalized = String(symbol).toUpperCase().replace(/[-/]/g, '').replace(/USDT$/, 'USD');
   const base = normalized.endsWith('USD') ? normalized.slice(0, -3) : normalized;
@@ -134,14 +105,12 @@ async function krakenQuote(symbol) {
   };
 }
 async function quote(symbol, market) {
-  if (market === 'crypto' || /^[A-Z0-9]{5,}USDT$/.test(symbol) || /^[A-Z0-9]{3,}USD$/.test(symbol)) return krakenQuote(symbol);
-  const s = symbol.includes('.') || symbol.startsWith('^') ? symbol : symbol.toUpperCase();
-  const data = await jsonFetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '?range=1d&interval=5m');
-  const m = data?.chart?.result?.[0]?.meta;
-  if (!m) throw new Error('No quote returned for this global symbol.');
-  const price = Number(m.regularMarketPrice);
-  const prev = Number(m.chartPreviousClose || m.previousClose || price);
-  return { symbol: m.symbol, price, change: prev ? (price - prev) / prev * 100 : 0, high: m.regularMarketDayHigh, low: m.regularMarketDayLow, source: 'Yahoo Finance public chart endpoint (unofficial preview)', delayed: true, dataStatus: 'unverified', currency: m.currency };
+  if (market !== 'crypto') {
+    const error = new Error('Global equity quotes are not available from this API. Use the embedded public chart for display; programmatic quotes require a separately licensed feed.');
+    error.status = 503;
+    throw error;
+  }
+  return krakenQuote(symbol);
 }
 
 async function supabaseRest(path, options = {}) {
@@ -403,8 +372,6 @@ const server = http.createServer(async (req, res) => {
         data.meta.symbol = instrument.symbol;
         data.meta.exchangeMic = instrument.exchange_mic;
         data.meta.currency = instrument.currency;
-      } else if (process.env.ALLOW_UNOFFICIAL_MARKET_DATA === 'true') {
-        data = await yahooSeries(symbol, interval, outputsize);
       } else {
         const e = new Error('Licensed global market-data provider is not connected. Chart pricing is disabled until its feed and display rights are verified.');
         e.status = 503;
@@ -423,8 +390,6 @@ const server = http.createServer(async (req, res) => {
         data.symbol = instrument.symbol;
         data.exchangeMic = instrument.exchange_mic;
         data.currency = instrument.currency || data.currency;
-      } else if (process.env.ALLOW_UNOFFICIAL_MARKET_DATA === 'true') {
-        data = await quote(symbol, market);
       } else {
         const e = new Error('Licensed global market-data provider is not connected. Quote pricing is disabled until its feed and display rights are verified.');
         e.status = 503;
