@@ -388,7 +388,7 @@ const server = http.createServer(async (req, res) => {
       } else if (xignite.configured()) {
         const exchange = (url.searchParams.get('exchange') || 'XNAS').toUpperCase();
         const instrument = await resolveGlobalInstrument(symbol, exchange);
-        data = await xignite.getSeries(instrument.provider_symbol, interval, outputsize);
+        data = await cached('xignite:series:' + instrument.provider_symbol + ':' + interval + ':' + outputsize, 30000, () => xignite.getSeries(instrument.provider_symbol, interval, outputsize));
         data.meta.symbol = instrument.symbol;
         data.meta.exchangeMic = instrument.exchange_mic;
         data.meta.currency = instrument.currency;
@@ -408,7 +408,7 @@ const server = http.createServer(async (req, res) => {
       } else if (xignite.configured()) {
         const exchange = (url.searchParams.get('exchange') || 'XNAS').toUpperCase();
         const instrument = await resolveGlobalInstrument(symbol, exchange);
-        data = await xignite.getQuote(instrument.provider_symbol);
+        data = await cached('xignite:quote:' + instrument.provider_symbol, 15000, () => xignite.getQuote(instrument.provider_symbol));
         data.symbol = instrument.symbol;
         data.exchangeMic = instrument.exchange_mic;
         data.currency = instrument.currency || data.currency;
