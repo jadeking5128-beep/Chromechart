@@ -60,11 +60,15 @@ function epochFromLocal(date, time, utcOffset) {
   return Math.floor((localAsUtc - offsetHours * 3600000) / 1000);
 }
 
+function numeric(value) {
+  return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+}
+
 function normalizeQuote(payload) {
   const q = payload || {};
-  const last = Number(q.Last);
-  const previous = Number(q.PreviousClose);
-  if (!Number.isFinite(last)) {
+  const last = numeric(q.Last);
+  const previous = numeric(q.PreviousClose);
+  if (last === null) {
     const error = new Error('Provider quote did not contain a valid last price.');
     error.status = 502;
     throw error;
@@ -73,16 +77,16 @@ function normalizeQuote(payload) {
     symbol: q.Security?.Symbol || q.Symbol || null,
     price: last,
     previousClose: Number.isFinite(previous) ? previous : null,
-    change: Number.isFinite(Number(q.Change)) ? Number(q.Change) : null,
-    changePercent: Number.isFinite(Number(q.PercentChangeFromPreviousClose)) ? Number(q.PercentChangeFromPreviousClose) : null,
-    open: Number.isFinite(Number(q.Open)) ? Number(q.Open) : null,
-    high: Number.isFinite(Number(q.High)) ? Number(q.High) : null,
-    low: Number.isFinite(Number(q.Low)) ? Number(q.Low) : null,
-    volume: Number.isFinite(Number(q.Volume)) ? Number(q.Volume) : null,
+    change: numeric(q.Change),
+    changePercent: numeric(q.PercentChangeFromPreviousClose),
+    open: numeric(q.Open),
+    high: numeric(q.High),
+    low: numeric(q.Low),
+    volume: numeric(q.Volume),
     currency: q.Security?.Currency || q.Currency || null,
     exchange: q.Security?.Market || q.Market || null,
     sourceTimestamp: q.Date && q.Time && Number.isFinite(epochFromLocal(q.Date, q.Time, q.UTCOffset)) ? new Date(epochFromLocal(q.Date, q.Time, q.UTCOffset) * 1000).toISOString() : null,
-    providerDelay: Number.isFinite(Number(q.Common?.Delay)) ? Number(q.Common.Delay) : null,
+    providerDelay: numeric(q.Common?.Delay),
     delayed: true,
     source: 'Xignite Global Delayed Quotes',
     dataStatus: 'provider_reported_delayed'
@@ -145,7 +149,7 @@ async function getSeries(identifier, interval, outputsize = 300) {
       exchange: payload.Security?.Market || null,
       source: 'Xignite Global Delayed Quotes',
       delayed: true,
-      providerDelay: Number.isFinite(Number(payload.Common?.Delay)) ? Number(payload.Common.Delay) : null,
+      providerDelay: numeric(payload.Common?.Delay),
       dataStatus: 'provider_reported_delayed',
       adjustment: 'split-adjusted'
     },
@@ -157,4 +161,4 @@ async function getSeries(identifier, interval, outputsize = 300) {
   };
 }
 
-module.exports = { configured, request, epochFromLocal, normalizeQuote, getQuote, getSeries };
+module.exports = { configured, request, epochFromLocal, numeric, normalizeQuote, getQuote, getSeries };
