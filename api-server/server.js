@@ -215,6 +215,37 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { status: 'ok', imported: normalized.length, source: payload.source || 'authorized_reference_import', source_as_of: payload.source_as_of || null }, corsOrigin);
     } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
   }
+  if (req.method === 'POST' && url.pathname === '/api/admin/global-indices/import') {
+    const token = process.env.MARKET_CATALOG_IMPORT_TOKEN;
+    if (!token || req.headers.authorization !== 'Bearer ' + token) return send(res, 401, { error: 'Unauthorized index import.' }, corsOrigin);
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return send(res, 503, { error: 'Supabase global catalogue storage is not configured.' }, corsOrigin);
+    try {
+      const payload = await readJson(req);
+      const rows = Array.isArray(payload.indices) ? payload.indices : [];
+      if (!rows.length || rows.length > 2000) return send(res, 400, { error: 'Provide 1–2,000 normalized indices.' }, corsOrigin);
+      const normalized = rows.map(x => ({
+        exchange_mic: String(x.exchange_mic || '').trim().toUpperCase(),
+        symbol: String(x.symbol || '').trim().toUpperCase(),
+        display_name: String(x.display_name || '').trim(),
+        category: String(x.category || 'BROAD MARKET').trim().slice(0,80),
+        currency: String(x.currency || '').trim().toUpperCase(),
+        provider_symbol: x.provider_symbol ? String(x.provider_symbol).trim() : null,
+        active: x.active !== false,
+        source: String(payload.source || 'authorized_reference_import').slice(0,100),
+        source_as_of: payload.source_as_of || null,
+        metadata: x.metadata && typeof x.metadata === 'object' ? x.metadata : {}
+      }));
+      if (normalized.some(x => !/^[A-Z0-9]{4}$/.test(x.exchange_mic) || !x.symbol || !x.display_name || !/^[A-Z]{3}$/.test(x.currency))) {
+        return send(res, 400, { error: 'Invalid MIC, symbol, display name or currency.' }, corsOrigin);
+      }
+      await supabaseRest('global_market_indices?on_conflict=exchange_mic,symbol', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(normalized)
+      });
+      return send(res, 200, { status: 'ok', imported: normalized.length, source: payload.source || 'authorized_reference_import', source_as_of: payload.source_as_of || null }, corsOrigin);
+    } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
+  }
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, corsOrigin);
   if (url.pathname === '/api/market/status') {
     let catalogueConnected = false;
