@@ -2,6 +2,7 @@
 
 const http = require('node:http');
 const { URL } = require('node:url');
+const xignite = require('./providers/xignite');
 
 const PORT = Number(process.env.PORT || 10000);
 const ALLOWED_ORIGINS = new Set(
@@ -164,6 +165,56 @@ async function supabaseRest(path, options = {}) {
   if (!response.ok) throw new Error(body.message || body.error || ('Supabase HTTP ' + response.status));
   return body;
 }
+async function resolveGlobalInstrument(symbol, exchangeMic) {
+  const mic = String(exchangeMic || '').toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(mic)) {
+    const error = new Error('A valid four-character exchange MIC is required.');
+    error.status = 400;
+    throw error;
+  }
+  const rows = await supabaseRest(
+    'global_market_instruments?select=id,exchange_mic,symbol,display_name,currency,provider_symbol,isin&exchange_mic=eq.' +
+    mic + '&symbol=eq.' + encodeURIComponent(symbol) + '&active=eq.true&limit=1'
+  );
+  if (rows === null) {
+    const error = new Error('Global instrument catalogue is not connected.');
+    error.status = 503;
+    throw error;
+  }
+  if (!rows.length) {
+    const error = new Error('Instrument is not present in the authorized global catalogue.');
+    error.status = 404;
+    throw error;
+  }
+  if (!rows[0].provider_symbol) {
+    const error = new Error('Instrument has no verified market-data provider mapping yet.');
+    error.status = 409;
+    throw error;
+  }
+  return rows[0];
+}
+async function globalSearch(query) {
+  const q = encodeURIComponent(query);
+  const rows = await supabaseRest(
+    'global_market_instruments?select=exchange_mic,symbol,display_name,asset_class,currency&active=eq.true&or=(symbol.ilike.*' +
+    q + '*,display_name.ilike.*' + q + '*)&order=display_name.asc&limit=25'
+  );
+  if (rows === null) return { quotes: [], configured: false, source: 'global catalogue not connected' };
+  return {
+    quotes: rows.map(row => ({
+      symbol: row.symbol,
+      name: row.display_name,
+      exchange: row.exchange_mic,
+      exchange_mic: row.exchange_mic,
+      type: row.asset_class,
+      quoteType: row.asset_class === 'ETF' ? 'ETF' : 'EQUITY',
+      currency: row.currency,
+      source: 'authorized global instrument catalogue'
+    })),
+    configured: true,
+    source: 'authorized global instrument catalogue'
+  };
+}
 async function readJson(req, limit = 2_000_000) {
   let body = '';
   for await (const chunk of req) {
@@ -250,17 +301,17 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/market/status') {
     let catalogueConnected = false;
     try { catalogueConnected = await supabaseRest('market_exchanges?select=mic&active=eq.true&limit=1') !== null; } catch (_) {}
-    const provider = process.env.MARKET_DATA_PROVIDER || null;
     const licenseConfirmed = process.env.MARKET_DATA_LICENSE_CONFIRMED === 'true';
+    const providerReady = xignite.configured() && catalogueConnected;
     return send(res, 200, {
-      status: provider && licenseConfirmed ? 'provider_configured_pending_adapter_validation' : 'provider_not_production_ready',
-      provider,
+      status: providerReady ? 'delayed_provider_ready' : 'provider_not_production_ready',
+      provider: process.env.MARKET_DATA_PROVIDER || null,
       delayedData: true,
-      delayMinutes: Number(process.env.MARKET_DATA_DELAY_MINUTES || 15),
+      delayClassification: 'provider-reported; exchange entitlements may differ',
       catalogueConnected,
       licensedDisplayConfirmed: licenseConfirmed,
-      priceFeedReady: false,
-      note: 'No market-data provider adapter is production-enabled yet. Price endpoints remain gated until provider integration and licensing checks pass.'
+      priceFeedReady: providerReady,
+      note: providerReady ? 'Delayed provider adapter and catalogue are configured. Per-instrument entitlement and freshness are still checked on each response.' : 'Connect the licensed Xignite global delayed-data feed, confirm display rights, and import verified provider mappings.'
     }, corsOrigin);
   }
   if (url.pathname === '/api/exchanges') {
@@ -308,9 +359,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/health') return send(res, 200, {
     status: 'ok',
     product: 'ChromeChart Global Market Terminal',
-    providers: { equities: process.env.MARKET_DATA_PROVIDER || null, crypto: 'Kraken public spot REST (separate asset class)' },
+    providers: { equities: xignite.configured() ? 'Xignite Global Delayed Quotes' : null, crypto: 'Kraken public spot REST (separate asset class)' },
     globalCatalogueApi: true,
-    priceFeedReady: false,
+    priceFeedReady: xignite.configured(),
     timestamp: new Date().toISOString()
   }, corsOrigin);
   try {
@@ -318,7 +369,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/search') {
       const q = (url.searchParams.get('q') || '').trim();
       if (q.length < 2 || q.length > 60) return send(res, 400, { error: 'Search query must contain 2–60 characters.' }, corsOrigin);
-      data = await yahooSearch(q);
+      data = await globalSearch(q);
     } else if (url.pathname === '/api/series') {
       const symbol = (url.searchParams.get('symbol') || '').trim();
       const market = url.searchParams.get('market') || 'global';
@@ -326,20 +377,62 @@ const server = http.createServer(async (req, res) => {
       const outputsize = Math.min(500, Math.max(50, Number(url.searchParams.get('outputsize') || 300)));
       if (!validSymbol(symbol)) return send(res, 400, { error: 'Invalid symbol.' }, corsOrigin);
       if (!INTERVALS.has(interval)) return send(res, 400, { error: 'Unsupported interval.' }, corsOrigin);
-      if (market !== 'crypto' && process.env.ALLOW_UNOFFICIAL_MARKET_DATA !== 'true') { const e = new Error('Licensed global market-data provider is not connected. Chart pricing is disabled until its feed and display rights are verified.'); e.status = 503; throw e; }
-      data = market === 'crypto' ? await krakenSeries(symbol, interval, outputsize) : await yahooSeries(symbol, interval, outputsize);
+      if (market === 'crypto') {
+        data = await krakenSeries(symbol, interval, outputsize);
+      } else if (xignite.configured()) {
+        const exchange = (url.searchParams.get('exchange') || 'XNAS').toUpperCase();
+        const instrument = await resolveGlobalInstrument(symbol, exchange);
+        data = await xignite.getSeries(instrument.provider_symbol, interval, outputsize);
+        data.meta.symbol = instrument.symbol;
+        data.meta.exchangeMic = instrument.exchange_mic;
+        data.meta.currency = instrument.currency;
+      } else if (process.env.ALLOW_UNOFFICIAL_MARKET_DATA === 'true') {
+        data = await yahooSeries(symbol, interval, outputsize);
+      } else {
+        const e = new Error('Licensed global market-data provider is not connected. Chart pricing is disabled until its feed and display rights are verified.');
+        e.status = 503;
+        throw e;
+      }
     } else if (url.pathname === '/api/quote') {
       const symbol = (url.searchParams.get('symbol') || '').trim();
       const market = url.searchParams.get('market') || 'global';
       if (!validSymbol(symbol)) return send(res, 400, { error: 'Invalid symbol.' }, corsOrigin);
-      if (market !== 'crypto' && process.env.ALLOW_UNOFFICIAL_MARKET_DATA !== 'true') { const e = new Error('Licensed global market-data provider is not connected. Quote pricing is disabled until its feed and display rights are verified.'); e.status = 503; throw e; }
-      data = await quote(symbol, market);
+      if (market === 'crypto') {
+        data = await quote(symbol, market);
+      } else if (xignite.configured()) {
+        const exchange = (url.searchParams.get('exchange') || 'XNAS').toUpperCase();
+        const instrument = await resolveGlobalInstrument(symbol, exchange);
+        data = await xignite.getQuote(instrument.provider_symbol);
+        data.symbol = instrument.symbol;
+        data.exchangeMic = instrument.exchange_mic;
+        data.currency = instrument.currency || data.currency;
+      } else if (process.env.ALLOW_UNOFFICIAL_MARKET_DATA === 'true') {
+        data = await quote(symbol, market);
+      } else {
+        const e = new Error('Licensed global market-data provider is not connected. Quote pricing is disabled until its feed and display rights are verified.');
+        e.status = 503;
+        throw e;
+      }
     } else if (url.pathname === '/api/quotes') {
       const symbols = (url.searchParams.get('symbols') || '').split(',').map(x => x.trim()).filter(Boolean);
       if (!symbols.length || symbols.length > 10 || symbols.some(x => !validSymbol(x))) return send(res, 400, { error: 'Provide 1–10 valid comma-separated symbols.' }, corsOrigin);
       const market = url.searchParams.get('market') || 'global';
-      if (market !== 'crypto' && process.env.ALLOW_UNOFFICIAL_MARKET_DATA !== 'true') { const e = new Error('Licensed global market-data provider is not connected.'); e.status = 503; throw e; }
-      data = await Promise.all(symbols.map(async symbol => { try { return await quote(symbol, market); } catch (e) { return { symbol, error: e.message }; } }));
+      const exchange = (url.searchParams.get('exchange') || 'XNAS').toUpperCase();
+      if (market === 'crypto') {
+        data = await Promise.all(symbols.map(async symbol => { try { return await quote(symbol, market); } catch (e) { return { symbol, error: e.message }; } }));
+      } else if (xignite.configured()) {
+        data = await Promise.all(symbols.map(async symbol => {
+          try {
+            const instrument = await resolveGlobalInstrument(symbol, exchange);
+            const result = await xignite.getQuote(instrument.provider_symbol);
+            return { ...result, symbol: instrument.symbol, exchangeMic: instrument.exchange_mic, currency: instrument.currency || result.currency };
+          } catch (e) { return { symbol, error: e.message }; }
+        }));
+      } else {
+        const e = new Error('Licensed global market-data provider is not connected.');
+        e.status = 503;
+        throw e;
+      }
     } else return send(res, 404, { error: 'Unknown API route.' }, corsOrigin);
     return send(res, 200, data, corsOrigin);
   } catch (err) {
