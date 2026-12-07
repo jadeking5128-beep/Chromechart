@@ -103,6 +103,20 @@ async function getQuote(identifier) {
   return result;
 }
 
+function normalizeCandles(rows, identifier) {
+  const byTime = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const time = epochFromLocal(row.StartDate, row.StartTime, row.UTCOffset);
+    const open = numeric(row.Open), high = numeric(row.High), low = numeric(row.Low), close = numeric(row.Close);
+    const volume = numeric(row.Volume) ?? 0;
+    if (!Number.isFinite(time) || [open, high, low, close, volume].some(v => v === null)) continue;
+    if (open <= 0 || high <= 0 || low <= 0 || close <= 0 || volume < 0) continue;
+    if (high < Math.max(open, close, low) || low > Math.min(open, close, high)) continue;
+    byTime.set(time, { time, open, high, low, close, volume });
+  }
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
+}
+
 async function getSeries(identifier, interval, outputsize = 300) {
   const selected = INTERVALS[interval];
   if (!selected) {
@@ -123,20 +137,7 @@ async function getSeries(identifier, interval, outputsize = 300) {
     AdjustmentMethod: 'Split',
     IncludeExtended: false
   });
-  const rows = Array.isArray(payload.ChartBars) ? payload.ChartBars : [];
-  const values = rows.map(row => {
-    const time = epochFromLocal(row.StartDate, row.StartTime, row.UTCOffset);
-    return {
-      time,
-      open: Number(row.Open),
-      high: Number(row.High),
-      low: Number(row.Low),
-      close: Number(row.Close),
-      volume: Number(row.Volume || 0)
-    };
-  }).filter(row => Number.isFinite(row.time)
-    && [row.open, row.high, row.low, row.close].every(Number.isFinite))
-    .sort((a, b) => a.time - b.time);
+  const values = normalizeCandles(payload.ChartBars, identifier);
   if (!values.length) {
     const error = new Error('Provider returned no valid chart bars for this instrument and interval.');
     error.status = 502;
@@ -161,4 +162,4 @@ async function getSeries(identifier, interval, outputsize = 300) {
   };
 }
 
-module.exports = { configured, request, epochFromLocal, numeric, normalizeQuote, getQuote, getSeries };
+module.exports = { configured, request, epochFromLocal, numeric, normalizeQuote, normalizeCandles, getQuote, getSeries };
