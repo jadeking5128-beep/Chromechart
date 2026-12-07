@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808"><title>CHROMECHART — Market Terminal</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#080808;--panel:#101010;--line:#292929;--muted:#777;--white:#f2f2f0;--soft:#b8b8b4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:Inter,Arial,sans-serif;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;background-image:linear-gradient(#ffffff0d 1px,transparent 1px),linear-gradient(90deg,#ffffff0d 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(#000,transparent 90%)}
+header{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,4vw,54px);position:relative;z-index:2;background:#080808e8}
+.brand{font-size:12px;font-weight:800;letter-spacing:.19em;display:flex;align-items:center;gap:10px}.mark{width:25px;height:25px;border:1px solid #777;border-radius:50%;display:grid;place-items:center;font-size:10px}
+nav{display:flex;gap:18px;font:9px ui-monospace,monospace;letter-spacing:.12em;color:#777}nav a{color:inherit;text-decoration:none}nav a.active{color:#eee}
+main{width:min(1500px,94vw);margin:26px auto 60px;position:relative;z-index:1}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}.eyebrow{font:9px ui-monospace,monospace;letter-spacing:.18em;color:#888}.status{font:9px ui-monospace,monospace;color:#999;display:flex;align-items:center;gap:8px}.dot{width:6px;height:6px;border-radius:50%;background:#ddd;box-shadow:0 0 10px #fff}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);background:#0d0d0d;padding:12px;margin-bottom:12px}
+select,button{background:#101010;color:#eee;border:1px solid #383838;padding:10px 12px;font:10px ui-monospace,monospace;letter-spacing:.08em;border-radius:0}button{cursor:pointer;transition:background .2s,border-color .2s}button:hover{background:#222;border-color:#888}button:disabled{opacity:.45;cursor:wait}
+.market-title{font-size:22px;font-weight:650;letter-spacing:-.04em;margin-right:auto}.muted{color:#777;font:9px ui-monospace,monospace}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}.panel{border:1px solid var(--line);background:#0d0d0d;min-width:0}.panel-head{height:43px;padding:0 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;font:9px ui-monospace,monospace;letter-spacing:.13em;color:#aaa}
+.price-row{display:flex;align-items:baseline;gap:12px;padding:16px 16px 6px}.price{font:clamp(25px,4vw,36px) ui-monospace,monospace;letter-spacing:-.07em}.change{font:11px ui-monospace,monospace}.positive{color:#d8d8d2}.negative{color:#888}
+#chart{height:430px;width:100%}.subchart{height:125px;width:100%;border-top:1px solid var(--line)}.legend{display:flex;gap:16px;flex-wrap:wrap;padding:10px 14px;color:#777;font:9px ui-monospace,monospace}.legend span{display:flex;align-items:center;gap:6px}.swatch{width:13px;height:2px;background:#eee}.swatch.gray{background:#777}
+.side{display:grid;gap:12px}.signal-card{padding:16px}.signal-state{font:24px/1.1 ui-monospace,monospace;letter-spacing:-.06em;margin:12px 0 7px}.signal-desc{font-size:11px;line-height:1.65;color:#888}.score{display:flex;gap:4px;margin:16px 0}.score i{height:4px;flex:1;background:#292929}.score i.on{background:#eee}
+.kv{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #242424;padding:11px 0;font:9px ui-monospace,monospace;color:#888}.kv b{color:#ddd;font-weight:500;text-align:right}.metric-grid{display:grid;grid-template-columns:1fr 1fr}.metric{padding:14px;border-right:1px solid #252525;border-bottom:1px solid #252525}.metric:nth-child(2n){border-right:0}.metric label{display:block;color:#777;font:8px ui-monospace,monospace;letter-spacing:.12em;margin-bottom:9px}.metric strong{font:18px ui-monospace,monospace;font-weight:500}
+.note{padding:13px 14px;color:#777;font-size:10px;line-height:1.65}.warning{color:#aaa;border-left:2px solid #777;padding-left:10px;margin:10px 0}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font:9px ui-monospace,monospace}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #222}th{color:#777;font-weight:400;letter-spacing:.1em}td{color:#ccc}.tag{border:1px solid #444;padding:4px 6px;font-size:8px;letter-spacing:.1em}
+footer{border-top:1px solid var(--line);padding:18px 0;margin-top:22px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#666;font:8px ui-monospace,monospace;letter-spacing:.1em}
+#message{font:10px ui-monospace,monospace;color:#888;padding:10px 14px;min-height:30px}
+@media(max-width:950px){.grid{grid-template-columns:1fr}.side{grid-template-columns:repeat(2,minmax(0,1fr))}.side .panel:last-child{grid-column:1/-1}}
+@media(max-width:600px){main{width:94vw;margin-top:17px}.side{grid-template-columns:1fr}.side .panel:last-child{grid-column:auto}#chart{height:340px}.subchart{height:105px}.market-title{width:100%;font-size:19px}.toolbar{gap:6px}.toolbar select,.toolbar button{flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<header><div class="brand"><div class="mark">C</div>CHROMECHART</div><nav><a href="index.html">OVERVIEW</a><a class="active" href="terminal.html">TERMINAL</a></nav></header>
+<main>
+<div class="topline"><div class="eyebrow">MARKET INTELLIGENCE / LIVE DATA TERMINAL</div><div class="status"><span class="dot"></span><span id="connection">CONNECTING TO PUBLIC FEED</span></div></div>
+<div class="toolbar">
+<div class="market-title" id="instrument">BTC / USDT</div>
+<select id="symbol" aria-label="Market"><option value="BTCUSDT">BTC / USDT</option><option value="ETHUSDT">ETH / USDT</option><option value="SOLUSDT">SOL / USDT</option><option value="BNBUSDT">BNB / USDT</option><option value="XRPUSDT">XRP / USDT</option><option value="ADAUSDT">ADA / USDT</option><option value="DOGEUSDT">DOGE / USDT</option><option value="LINKUSDT">LINK / USDT</option></select>
+<select id="interval" aria-label="Chart timeframe"><option value="15m">15 MIN</option><option value="1h" selected>1 HOUR</option><option value="4h">4 HOURS</option><option value="1d">1 DAY</option></select>
+<button id="refresh">↻ REFRESH</button>
+</div>
+<div class="grid">
+<section class="panel">
+<div class="panel-head"><span>01 / PRICE STRUCTURE</span><span id="lastUpdate">—</span></div>
+<div class="price-row"><div class="price" id="lastPrice">—</div><div class="change" id="priceChange">—</div></div>
+<div id="chart"></div>
+<div class="legend"><span><i class="swatch"></i> EMA 20</span><span><i class="swatch gray"></i> EMA 50</span><span>OHLCV / CANDLESTICKS</span></div>
+<div class="panel-head"><span>02 / RELATIVE STRENGTH INDEX</span><span>RSI 14</span></div>
+<div id="rsiChart" class="subchart"></div>
+<div id="message">Loading market candles…</div>
+</section>
+<aside class="side">
+<section class="panel">
+<div class="panel-head"><span>03 / DETECTOR OUTPUT</span><span>RULESET 1.0</span></div>
+<div class="signal-card">
+<div class="muted">CURRENT TECHNICAL STATE</div>
+<div class="signal-state" id="signalState">ANALYSING</div>
+<div class="signal-desc" id="signalDesc">Waiting for a validated market-data response.</div>
+<div class="score" id="scoreBars"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="kv"><span>SETUP SCORE</span><b id="scoreText">—</b></div>
+<div class="kv"><span>TIMEFRAME</span><b id="tfValue">1 HOUR</b></div>
+<div class="kv"><span>LAST CANDLE</span><b id="candleTime">—</b></div>
+<div class="kv"><span>VOLUME RATIO</span><b id="volumeRatio">—</b></div>
+</div>
+</section>
+<section class="panel">
+<div class="panel-head"><span>04 / INDICATOR MATRIX</span><span>LIVE</span></div>
+<div class="metric-grid">
+<div class="metric"><label>EMA 20</label><strong id="ema20">—</strong></div><div class="metric"><label>EMA 50</label><strong id="ema50">—</strong></div>
+<div class="metric"><label>RSI 14</label><strong id="rsi">—</strong></div><div class="metric"><label>MACD HIST</label><strong id="macd">—</strong></div>
+<div class="metric"><label>ATR 14</label><strong id="atr">—</strong></div><div class="metric"><label>VOL / AVG 20</label><strong id="vol">—</strong></div>
+</div>
+</section>
+<section class="panel">
+<div class="panel-head"><span>05 / HISTORICAL CHECK</span><span>10-BAR HORIZON</span></div>
+<div class="metric-grid">
+<div class="metric"><label>DIRECTIONAL HIT RATE</label><strong id="hitRate">—</strong></div><div class="metric"><label>OBSERVATIONS</label><strong id="sampleCount">—</strong></div>
+</div>
+<div class="note">A simple historical direction check on the candles currently loaded. It is not a validated strategy backtest, does not include fees or slippage, and is not a forecast. Small samples are unreliable.</div>
+</section>
+</aside>
+</div>
+<section class="panel" style="margin-top:12px">
+<div class="panel-head"><span>06 / DETECTOR CONDITIONS</span><span>EXPLAINABLE RULES</span></div>
+<div class="table-wrap"><table><thead><tr><th>CHECK</th><th>OBSERVED</th><th>REQUIREMENT</th><th>STATUS</th></tr></thead><tbody id="conditions"><tr><td colspan="4">Awaiting data.</td></tr></tbody></table></div>
+<div class="note"><div class="warning">Educational research only. A setup score is a count of rule conditions, not a probability of success or a recommendation to buy or sell.</div>Market data is fetched from Binance public spot-market endpoints. Availability, symbol coverage, and latency depend on that provider. No orders are placed and no account is connected.</div>
+</section>
+<footer><span>CHROMECHART / TERMINAL 0.2.0</span><span>PUBLIC MARKET DATA · UTC CANDLES</span><span>NOT FINANCIAL ADVICE</span></footer>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const chart = LightweightCharts.createChart($('chart'), {width:$('chart').clientWidth,height:430,layout:{background:{type:'solid',color:'#0d0d0d'},textColor:'#858585'},grid:{vertLines:{color:'#1b1b1b'},horzLines:{color:'#1b1b1b'}},rightPriceScale:{borderColor:'#292929'},timeScale:{borderColor:'#292929',timeVisible:true,secondsVisible:false},crosshair:{mode:0}});
+const candles = chart.addCandlestickSeries({upColor:'#deded8',downColor:'#555',borderUpColor:'#deded8',borderDownColor:'#555',wickUpColor:'#bdbdb7',wickDownColor:'#666'});
+const ema20Series=chart.addLineSeries({color:'#eee',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+const ema50Series=chart.addLineSeries({color:'#777',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+const rsiChart=LightweightCharts.createChart($('rsiChart'),{width:$('rsiChart').clientWidth,height:125,layout:{background:{type:'solid',color:'#0d0d0d'},textColor:'#858585'},grid:{vertLines:{color:'#1b1b1b'},horzLines:{color:'#1b1b1b'}},rightPriceScale:{borderColor:'#292929'},timeScale:{visible:false,borderColor:'#292929'},crosshair:{mode:0}});
+const rsiSeries=rsiChart.addLineSeries({color:'#ddd',lineWidth:1,priceLineVisible:false,lastValueVisible:true,autoscaleInfoProvider:original=>{const res=original();return res?{priceRange:{minValue:0,maxValue:100}}:null;}});
+let candleData=[],busy=false,timer=null;
+const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:n>100?2:5}):'—';
+function ema(values,period){const k=2/(period+1),out=[];let prev=values[0];values.forEach((v,i)=>{prev=i===0?v:v*k+prev*(1-k);out.push(prev)});return out}
+function rsi(values,period=14){const out=Array(values.length).fill(null);let gains=0,losses=0;for(let i=1;i<=period;i++){const d=values[i]-values[i-1];gains+=Math.max(d,0);losses+=Math.max(-d,0)}let avgG=gains/period,avgL=losses/period;out[period]=avgL===0?100:100-100/(1+avgG/avgL);for(let i=period+1;i<values.length;i++){const d=values[i]-values[i-1];avgG=(avgG*(period-1)+Math.max(d,0))/period;avgL=(avgL*(period-1)+Math.max(-d,0))/period;out[i]=avgL===0?100:100-100/(1+avgG/avgL)}return out}
+function macd(values){const a=ema(values,12),b=ema(values,26),line=values.map((_,i)=>a[i]-b[i]),sig=ema(line,9);return line.map((v,i)=>v-sig[i])}
+function atr(data,period=14){const tr=data.map((c,i)=>i===0?c.high-c.low:Math.max(c.high-c.low,Math.abs(c.high-data[i-1].close),Math.abs(c.low-data[i-1].close)));const out=Array(data.length).fill(null);let v=tr.slice(0,period).reduce((a,b)=>a+b,0)/period;out[period-1]=v;for(let i=period;i<tr.length;i++){v=(v*(period-1)+tr[i])/period;out[i]=v}return out}
+function avgVolume(data,i,n=20){if(i<n-1)return null;return data.slice(i-n+1,i+1).reduce((s,c)=>s+c.volume,0)/n}
+function analyse(data,i,ind){const c=data[i],e20=ind.e20[i],e50=ind.e50[i],rv=ind.rsi[i],mh=ind.macd[i],volAvg=avgVolume(data,i,20),vr=volAvg?c.volume/volAvg:0;const checks=[c.close>e20&&e20>e50,c.close<e20&&e20<e50,rv>=52&&rv<=68,rv>=32&&rv<=48,mh>0,mh<0,vr>=1.05];const long=[checks[0],checks[2],checks[4],vr>=1.05, c.close>data[i-1].close].filter(Boolean).length;const short=[checks[1],checks[3],checks[5],vr>=1.05,c.close<data[i-1].close].filter(Boolean).length;let side='NEUTRAL',score=0;if(long>=4&&long>short){side='BULLISH SETUP';score=long}else if(short>=4&&short>long){side='BEARISH SETUP';score=short}return{side,score,e20,e50,rv,mh,vr,atr:ind.atr[i],checks:{trendUp:c.close>e20&&e20>e50,trendDown:c.close<e20&&e20<e50,rsiBull:rv>=52&&rv<=68,rsiBear:rv>=32&&rv<=48,macdBull:mh>0,macdBear:mh<0,volume:vr>=1.05,follow:c.close>data[i-1].close}}}
+function buildIndicators(data){const closes=data.map(c=>c.close);return{e20:ema(closes,20),e50:ema(closes,50),rsi:rsi(closes),macd:macd(closes),atr:atr(data)}}
+function renderConditions(a){const rows=[['Trend alignment',a.checks.trendUp?'Close > EMA20 > EMA50':a.checks.trendDown?'Close < EMA20 < EMA50':'No alignment','EMA20 / EMA50'],['RSI momentum',fmt(a.rv),'Bullish 52–68 / Bearish 32–48'],['MACD momentum',a.mh>0?'Positive':'Negative','Direction agrees with setup'],['Relative volume',a.vr.toFixed(2)+'×','At least 1.05× average'],['Candle follow-through',a.checks.follow?'Up close':'Down close','Confirms current candle direction']];$('conditions').innerHTML=rows.map(([name,obs,req],i)=>{const ok=[a.checks.trendUp||a.checks.trendDown,a.checks.rsiBull||a.checks.rsiBear,a.checks.macdBull||a.checks.macdBear,a.checks.volume,a.checks.follow][i];return '<tr><td>'+name+'</td><td>'+obs+'</td><td>'+req+'</td><td><span class="tag">'+(ok?'MET':'NOT MET')+'</span></td></tr>'}).join('')}
+function backtest(data,ind){let hits=0,count=0;for(let i=60;i<data.length-10;i++){const s=analyse(data,i,ind);if(s.side==='NEUTRAL')continue;const next=data[i+10].close-data[i].close;count++;if((s.side==='BULLISH SETUP'&&next>0)||(s.side==='BEARISH SETUP'&&next<0))hits++}return{hits,count,rate:count?hits/count*100:null}}
+function showSignal(a,data,bt){$('signalState').textContent=a.side;$('signalState').style.color=a.side==='NEUTRAL'?'#aaa':'#eee';$('signalDesc').textContent=a.side==='NEUTRAL'?'No setup: the strict trend, momentum, and participation conditions are not aligned.':'A technical configuration has met the detector threshold. This is a rule match, not a prediction.';$('scoreText').textContent=a.score+'/5 conditions';[...$('scoreBars').children].forEach((el,i)=>el.classList.toggle('on',i<a.score));$('tfValue').textContent=$('interval').selectedOptions[0].textContent;$('candleTime').textContent=new Date(data[data.length-1].time*1000).toLocaleString();$('volumeRatio').textContent=a.vr.toFixed(2)+'×';$('ema20').textContent=fmt(a.e20);$('ema50').textContent=fmt(a.e50);$('rsi').textContent=fmt(a.rv);$('macd').textContent=fmt(a.mh);$('atr').textContent=fmt(a.atr);$('vol').textContent=a.vr.toFixed(2)+'×';$('hitRate').textContent=bt.count>=20?bt.rate.toFixed(1)+'%':'N/A';$('sampleCount').textContent=bt.count;$('hitRate').title=bt.count<20?'Insufficient observations for a useful estimate':'';renderConditions(a)}
+async function load(){if(busy)return;busy=true;$('refresh').disabled=true;$('connection').textContent='FETCHING MARKET DATA';try{const symbol=$('symbol').value,interval=$('interval').value;const url='https://api.binance.com/api/v3/klines?symbol='+symbol+'&interval='+interval+'&limit=500';const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error('Market feed returned HTTP '+response.status);const raw=await response.json();if(!Array.isArray(raw)||raw.length<80)throw new Error('Not enough candle history returned');const data=raw.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5]}));if(data.some(c=>![c.open,c.high,c.low,c.close,c.volume].every(Number.isFinite)))throw new Error('Invalid candle data received');candleData=data;const ind=buildIndicators(data),last=data.length-1,a=analyse(data,last,ind),bt=backtest(data,ind);candles.setData(data);ema20Series.setData(data.map((c,i)=>({time:c.time,value:ind.e20[i]})));ema50Series.setData(data.map((c,i)=>({time:c.time,value:ind.e50[i]})));rsiSeries.setData(data.map((c,i)=>({time:c.time,value:ind.rsi[i]})).filter(x=>x.value!==null));chart.timeScale().fitContent();rsiChart.timeScale().fitContent();const first=data[0].close,change=(data[last].close/first-1)*100;$('instrument').textContent=$('symbol').selectedOptions[0].textContent.replace(' / ',' / ');$('lastPrice').textContent=fmt(data[last].close);$('priceChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'% / VISIBLE RANGE';$('priceChange').style.color=change>=0?'#ddd':'#888';$('lastUpdate').textContent='UPDATED '+new Date().toLocaleTimeString();$('connection').textContent='PUBLIC FEED · CONNECTED';$('message').textContent='Loaded '+data.length+' candles. Data source: Binance public spot API. Last candle may still be forming.';showSignal(a,data,bt)}catch(e){$('connection').textContent='FEED UNAVAILABLE';$('message').textContent='Could not load market data: '+e.message+'. Check connection or try again.';$('signalState').textContent='DATA ERROR';$('signalDesc').textContent='No detector output is shown until valid market data is available.'}finally{busy=false;$('refresh').disabled=false}}
+$('symbol').addEventListener('change',load);$('interval').addEventListener('change',load);$('refresh').addEventListener('click',load);
+let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{chart.applyOptions({width:$('chart').clientWidth});rsiChart.applyOptions({width:$('rsiChart').clientWidth})},120)});
+load();timer=setInterval(load,60000);
+})();
+</script></body></html>
