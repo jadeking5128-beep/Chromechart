@@ -142,4 +142,5 @@ alter table public.user_watchlist_items
   drop constraint if exists user_watchlist_items_exchange_check;
 alter table public.user_watchlist_items
   add constraint user_watchlist_items_exchange_check
-  check (exchange = 'CRYPTO' or exchange ~ '^[A-Z0-9]{4}$');
+  check (exchange in ('CRYPTO','NSE','BSE') or exchange ~ '^[A-Z0-9]{4}
+);
