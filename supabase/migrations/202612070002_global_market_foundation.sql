@@ -136,3 +136,10 @@ create policy "Public can read global instrument identifiers" on public.global_i
 comment on table public.market_exchanges is 'MIC-based global exchange reference catalogue. Seed rows are supported-market metadata, not proof of live data coverage.';
 comment on table public.global_market_instruments is 'Global instrument master populated only from authorized reference-data sources.';
 comment on table public.global_market_indices is 'Global index master populated only from authorized reference-data sources.';
+
+-- Watchlist items now reference MICs rather than NSE/BSE-only exchange codes.
+alter table public.user_watchlist_items
+  drop constraint if exists user_watchlist_items_exchange_check;
+alter table public.user_watchlist_items
+  add constraint user_watchlist_items_exchange_check
+  check (exchange = 'CRYPTO' or exchange ~ '^[A-Z0-9]{4}$');
