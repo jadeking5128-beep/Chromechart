@@ -2,14 +2,18 @@
 
 ## Data scope
 
-The interface separates chart display from programmatic market data.
+The interface separates human-readable chart display from permitted programmatic market data.
 
-- Global equities: TradingView's embedded Advanced Chart widget supplies a human-readable public chart for markets and symbols supported by TradingView. ChromeChart does not scrape, extract, cache or calculate on the widget's underlying data. Data availability and delay vary by market and exchange entitlement.
-- Digital assets: the ChromeChart API uses Kraken public OHLC and ticker endpoints for configured USD pairs. Kraken public endpoints do not require an account; commercial redistribution rights must still be checked for the intended deployment.
-- Global equity quotes and OHLCV API routes remain gated behind a separately licensed provider and verified exchange/instrument mappings. The former unofficial Yahoo Finance fallback has been removed.
-- No Twelve Data API key is required for the current public-widget and Kraken paths.
+- Global equities: when the authorized Xignite provider, catalogue and instrument mappings pass backend readiness checks, ChromeChart requests provider candles and renders them with Lightweight Charts. If that path is not ready, the TradingView hosted Advanced Chart widget is shown as a display-only fallback. Widget data is never scraped, cached, or used by the scanner.
+- Digital assets: the ChromeChart API uses Kraken public OHLC and ticker endpoints for configured USD pairs. Public endpoints do not require an account; commercial display and redistribution rights must still be checked for the intended deployment.
+- Global equity quotes, candles and scanner calculations remain gated behind the licensed provider and verified exchange/instrument mappings. The former unofficial Yahoo Finance fallback has been removed.
+- No Twelve Data API key is required for the current display-widget and Kraken paths. Licensed global equity data requires a provider account and contract.
 
 TradingView widgets are display-only and do not provide an API for retrieving their chart data. They must not be used as input to the ChromeChart scanner or other machine-driven calculations.
+
+## Data validation
+
+Provider candles are normalized and sorted by source timestamp. Duplicate timestamps are collapsed, and records with non-finite OHLC values, non-positive prices, negative volume, or inconsistent high/low ranges are rejected. These checks catch malformed records; they do not establish market-data accuracy, freshness, or exchange correctness.
 
 ## Indicators and chart references
 
@@ -47,9 +51,9 @@ These labels are descriptive classifications of historical price data. They are 
 
 - Public data endpoints can change, throttle requests, or return gaps; commercial display rights for Kraken data have not been confirmed.
 - The crypto universe is limited to configured Kraken USD pairs.
-- The scanner covers the configured symbol universe, not every security on NSE/BSE.
-- Search results depend on the public symbol-search provider.
-- The Render free service can spin down when idle.
+- The scanner covers the configured symbol universe, not every security on every exchange.
+- Global equity scanning requires provider entitlements and verified mappings for each requested instrument.
+- The Render free service can spin down when idle; first requests may be delayed.
 - Browser-local preferences are not synchronized across devices.
 - The application does not connect to brokerage accounts or execute transactions.
 
