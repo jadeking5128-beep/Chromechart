@@ -1,5 +1,5 @@
 -- ChromeChart global market foundation.
--- Keeps the earlier NSE/BSE tables intact; the new global catalogue is exchange-neutral.
+-- Exchange-neutral reference catalogue. Seed exchange rows are not proof of live-data coverage.
 create extension if not exists pgcrypto;
 
 create table if not exists public.market_exchanges (
@@ -133,14 +133,21 @@ create policy "Public can read global instrument identifiers" on public.global_i
     where i.id=instrument_id and i.active=true
   ));
 
+-- Supabase Data API exposure now requires explicit grants. Public catalogue reads
+-- are constrained by the RLS policies above; writes remain server-side only.
+grant select on public.market_exchanges,
+  public.global_market_instruments,
+  public.global_market_indices,
+  public.global_instrument_identifiers
+to anon, authenticated;
+
+grant select on public.market_exchanges to service_role;
+grant select, insert, update on public.global_market_instruments to service_role;
+grant select, insert, update on public.global_market_indices to service_role;
+grant select, insert on public.global_instrument_identifiers to service_role;
+grant select, insert, update on public.global_catalog_sync_runs to service_role;
+
 comment on table public.market_exchanges is 'MIC-based global exchange reference catalogue. Seed rows are supported-market metadata, not proof of live data coverage.';
 comment on table public.global_market_instruments is 'Global instrument master populated only from authorized reference-data sources.';
 comment on table public.global_market_indices is 'Global index master populated only from authorized reference-data sources.';
-
--- Watchlist items now reference MICs rather than NSE/BSE-only exchange codes.
-alter table public.user_watchlist_items
-  drop constraint if exists user_watchlist_items_exchange_check;
-alter table public.user_watchlist_items
-  add constraint user_watchlist_items_exchange_check
-  check (exchange in ('CRYPTO','NSE','BSE') or exchange ~ '^[A-Z0-9]{4}
-);
+comment on table public.global_catalog_sync_runs is 'Audit trail for authorized global reference-catalogue imports.';
