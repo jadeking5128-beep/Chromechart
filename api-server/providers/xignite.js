@@ -31,7 +31,7 @@ async function request(operation, params = {}, env = process.env) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value));
   }
   url.searchParams.set('_token', token);
-  url.searchParams.set('_outputFormat', 'json');
+  
   const response = await fetch(url, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(12000)
@@ -81,8 +81,8 @@ function normalizeQuote(payload) {
     volume: Number.isFinite(Number(q.Volume)) ? Number(q.Volume) : null,
     currency: q.Security?.Currency || q.Currency || null,
     exchange: q.Security?.Market || q.Market || null,
-    sourceTimestamp: q.Date && q.Time ? new Date(epochFromLocal(q.Date, q.Time, q.UTCOffset) * 1000).toISOString() : null,
-    delayMinutes: Number.isFinite(Number(q.Common?.Delay)) ? Number(q.Common.Delay) : null,
+    sourceTimestamp: q.Date && q.Time && Number.isFinite(epochFromLocal(q.Date, q.Time, q.UTCOffset)) ? new Date(epochFromLocal(q.Date, q.Time, q.UTCOffset) * 1000).toISOString() : null,
+    providerDelay: Number.isFinite(Number(q.Common?.Delay)) ? Number(q.Common.Delay) : null,
     delayed: true,
     source: 'Xignite Global Delayed Quotes',
     dataStatus: 'provider_reported_delayed'
@@ -145,7 +145,7 @@ async function getSeries(identifier, interval, outputsize = 300) {
       exchange: payload.Security?.Market || null,
       source: 'Xignite Global Delayed Quotes',
       delayed: true,
-      delayMinutes: Number.isFinite(Number(payload.Common?.Delay)) ? Number(payload.Common.Delay) : null,
+      providerDelay: Number.isFinite(Number(payload.Common?.Delay)) ? Number(payload.Common.Delay) : null,
       dataStatus: 'provider_reported_delayed',
       adjustment: 'split-adjusted'
     },
