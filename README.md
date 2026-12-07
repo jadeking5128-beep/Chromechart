@@ -88,3 +88,16 @@ Global API routes:
 The seeded exchange list describes the data model's supported exchange universe. It does not imply a live feed, complete security master or current listing coverage. Only import authorized exchange/vendor reference data and verified provider-symbol mappings.
 
 See [GLOBAL-MARKET-DATA.md](GLOBAL-MARKET-DATA.md) for the provider contract and production release gates.
+
+## Licensed delayed-data provider configuration
+
+The first provider adapter targets the Xignite Global Delayed Quotes API. The vendor describes delayed equity quotes across more than 50 exchanges, and a chart-bars operation. Actual exchange entitlements and display/redistribution permissions are contract-specific.
+
+Set these Render secrets only after the vendor account and permitted display terms are in place:
+- `MARKET_DATA_PROVIDER=xignite`
+- `XIGNITE_API_TOKEN`
+- `MARKET_DATA_LICENSE_CONFIRMED=true` (only after written permission for the intended public display, caching and redistribution)
+
+The backend verifies provider authentication through its exchange-list operation, requires the global catalogue and at least one verified provider mapping, and still validates each requested instrument. API tokens remain server-side. Do not enable `ALLOW_UNOFFICIAL_MARKET_DATA` for public production.
+
+Provider references: [Global delayed stock quotes](https://www.xignite.com/Product/global-stock-quote-data) · [Global historical prices](https://www.xignite.com/product/historical-stock-prices) · [Developer portal](https://developer.quodd.com/).
