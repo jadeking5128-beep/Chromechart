@@ -87,7 +87,7 @@ async function yahooSeries(symbol, interval, outputsize) {
   });
 }
 async function binanceSeries(symbol, interval, outputsize) {
-  const iv = BINANCE_INTERVALS.has(interval) ? interval : '5m';
+  const iv = interval === '1wk' ? '1w' : interval === '1mo' ? '1M' : (BINANCE_INTERVALS.has(interval) ? interval : '5m');
   return cached('binance:' + symbol + ':' + iv + ':' + outputsize, 5000, async () => {
     const params = new URLSearchParams({ symbol: symbol.toUpperCase(), interval: iv, limit: String(Math.max(50, Math.min(500, outputsize))) });
     const rows = await jsonFetch('https://api.binance.com/api/v3/klines?' + params);
