@@ -21,3 +21,34 @@ test('crypto market data remains on Kraken public endpoints', () => {
   assert.equal(source.includes('https://api.kraken.com/0/public/OHLC'), true);
   assert.equal(source.includes('https://api.kraken.com/0/public/Ticker'), true);
 });
+
+const xignite = require('../providers/xignite');
+
+test('Xignite is disabled unless provider, token and license confirmation are all present', () => {
+  assert.equal(xignite.configured({ MARKET_DATA_PROVIDER: 'xignite', XIGNITE_API_TOKEN: 'token' }), false);
+  assert.equal(xignite.configured({ MARKET_DATA_PROVIDER: 'xignite', XIGNITE_API_TOKEN: 'token', MARKET_DATA_LICENSE_CONFIRMED: 'true' }), true);
+  assert.equal(xignite.configured({ MARKET_DATA_PROVIDER: 'other', XIGNITE_API_TOKEN: 'token', MARKET_DATA_LICENSE_CONFIRMED: 'true' }), false);
+});
+
+test('Xignite candle normalization removes invalid bars and deduplicates timestamps', () => {
+  const rows = [
+    { StartDate: '2026-12-01', StartTime: '10:00', UTCOffset: 0, Open: 10, High: 12, Low: 9, Close: 11, Volume: 100 },
+    { StartDate: '2026-12-01', StartTime: '10:00', UTCOffset: 0, Open: 10, High: 13, Low: 9, Close: 12, Volume: 120 },
+    { StartDate: '2026-12-01', StartTime: '10:05', UTCOffset: 0, Open: 10, High: 9, Low: 8, Close: 11, Volume: 100 },
+    { StartDate: '2026-12-01', StartTime: '10:10', UTCOffset: 0, Open: 10, High: 12, Low: 9, Close: 11, Volume: -1 }
+  ];
+  const result = xignite.normalizeCandles(rows, 'TEST');
+  assert.equal(result.length, 1);
+  assert.equal(result[0].high, 13);
+  assert.equal(result[0].volume, 120);
+});
+
+test('Xignite candle normalization sorts bars by source timestamp', () => {
+  const rows = ['10:05','10:00'].map((time, i) => ({
+    StartDate: '2026-12-01', StartTime: time, UTCOffset: 0,
+    Open: 10+i, High: 12+i, Low: 9+i, Close: 11+i, Volume: 100
+  }));
+  const result = xignite.normalizeCandles(rows, 'TEST');
+  assert.equal(result.length, 2);
+  assert.ok(result[0].time < result[1].time);
+});
