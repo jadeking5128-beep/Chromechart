@@ -8,7 +8,7 @@ document.body.prepend(boot);
 const state=document.getElementById('ccBootState');
 let bootClosed=false;
 function closeBoot(message){if(bootClosed)return;bootClosed=true;if(state)state.textContent=message||'TERMINAL READY';document.body.classList.add('cc-ready');setTimeout(()=>boot.classList.add('cc-hidden'),420);setTimeout(()=>boot.remove(),1300)}
-window.addEventListener('chromechart:chart-loaded',()=>closeBoot('MARKET DATA CONNECTED'));
+window.addEventListener('chromechart:chart-data-ready',()=>closeBoot('MARKET DATA CONNECTED'));
 window.addEventListener('chromechart:chart-error',()=>closeBoot('DATA SOURCE UNAVAILABLE'));
 const scanStatus=document.getElementById('scanStatus');
 if(scanStatus){const observer=new MutationObserver(()=>{const running=/CHECKED|FETCHING/i.test(scanStatus.textContent);scanStatus.classList.toggle('cc-running',running)});observer.observe(scanStatus,{childList:true,subtree:true,characterData:true})}
