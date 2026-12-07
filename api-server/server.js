@@ -4,14 +4,14 @@ const http = require('node:http');
 const { URL } = require('node:url');
 
 const PORT = Number(process.env.PORT || 10000);
-const API_KEY = process.env.TWELVE_DATA_API_KEY || '';
 const ALLOWED_ORIGINS = new Set(
   (process.env.ALLOWED_ORIGINS || 'https://chromechart.vercel.app,https://chromechart.onrender.com,http://localhost:3000,http://127.0.0.1:5500')
     .split(',').map(v => v.trim()).filter(Boolean)
 );
 const cache = new Map();
 const requestCounts = new Map();
-const INTERVALS = new Set(['1min','5min','15min','30min','45min','1h','2h','4h','8h','1day','1week','1month']);
+const INTERVALS = new Set(['1m','2m','5m','15m','30m','60m','90m','1h','1d','5d','1wk','1mo','3mo']);
+const BINANCE_INTERVALS = new Set(['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M']);
 
 function send(res, status, payload, origin) {
   res.writeHead(status, {
@@ -24,7 +24,7 @@ function send(res, status, payload, origin) {
   res.end(JSON.stringify(payload));
 }
 function validSymbol(value) {
-  return typeof value === 'string' && /^[A-Za-z0-9._:/-]{1,48}$/.test(value);
+  return typeof value === 'string' && /^[A-Za-z0-9.^_=-]{1,48}$/.test(value);
 }
 function rateLimit(ip) {
   const now = Date.now();
@@ -34,117 +34,137 @@ function rateLimit(ip) {
     return true;
   }
   row.count += 1;
-  return row.count <= 90;
+  return row.count <= 120;
 }
-async function provider(path, params, ttl = 15000) {
-  const url = new URL('https://api.twelvedata.com' + path);
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value));
-  }
-  const cacheKey = url.pathname + '?' + [...url.searchParams.entries()].sort().map(([k,v]) => k+'='+v).join('&');
-  const cached = cache.get(cacheKey);
-  if (cached && cached.expires > Date.now()) return cached.value;
+async function cached(key, ttl, fn) {
+  const row = cache.get(key);
+  if (row && row.expires > Date.now()) return row.value;
+  const value = await fn();
+  cache.set(key, { value, expires: Date.now() + ttl });
+  if (cache.size > 700) cache.delete(cache.keys().next().value);
+  return value;
+}
+async function jsonFetch(url, headers = {}) {
   const response = await fetch(url, {
-    headers: { Authorization: 'apikey ' + API_KEY, Accept: 'application/json' },
-    signal: AbortSignal.timeout(15000)
+    headers: { 'User-Agent': 'Mozilla/5.0 ChromeChart/1.0', 'Accept': 'application/json', ...headers },
+    signal: AbortSignal.timeout(12000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.status === 'error' || data.code) {
-    const error = new Error(data.message || ('Market-data provider returned HTTP ' + response.status));
-    error.status = response.status === 429 ? 429 : (response.status >= 500 ? 502 : 400);
+  if (!response.ok) {
+    const error = new Error(data?.chart?.error?.description || data?.message || ('Data source HTTP ' + response.status));
+    error.status = response.status === 429 ? 429 : 502;
     throw error;
-  }
-  cache.set(cacheKey, { value: data, expires: Date.now() + ttl });
-  if (cache.size > 500) {
-    const oldest = cache.keys().next().value;
-    if (oldest) cache.delete(oldest);
   }
   return data;
 }
-function errorResponse(err) {
-  const message = String(err && err.message || 'Unknown provider error');
-  if (/api key|unauthor|invalid.*key/i.test(message)) return { status: 502, body: { error: 'The market-data API key was rejected. Check the Render environment variable.' } };
-  if (/credit|limit|quota|too many/i.test(message)) return { status: 429, body: { error: 'The Twelve Data request quota has been reached. Wait for the quota window to reset.' } };
-  return { status: err.status || 502, body: { error: message.slice(0, 240) } };
+function yahooInterval(interval) {
+  const map = { '1m':'1m','2m':'2m','5m':'5m','15m':'15m','30m':'30m','60m':'60m','90m':'90m','1h':'60m','1d':'1d','5d':'1d','1wk':'1wk','1mo':'1mo','3mo':'3mo' };
+  return map[interval] || '5m';
+}
+function rangeFor(interval) {
+  if (['1m','2m'].includes(interval)) return '1d';
+  if (['5m','15m','30m','60m','90m','1h'].includes(interval)) return '5d';
+  if (interval === '1d') return '1y';
+  if (interval === '1wk') return '5y';
+  return 'max';
+}
+async function yahooSeries(symbol, interval, outputsize) {
+  return cached('yahoo:' + symbol + ':' + interval + ':' + outputsize, 30000, async () => {
+    const params = new URLSearchParams({ range: rangeFor(interval), interval: yahooInterval(interval), events: 'div,splits', includePrePost: 'false' });
+    const data = await jsonFetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?' + params);
+    const result = data?.chart?.result?.[0];
+    if (!result) throw new Error(data?.chart?.error?.description || 'No chart data returned for this symbol.');
+    const q = result.indicators?.quote?.[0] || {};
+    const rows = (result.timestamp || []).map((ts, i) => ({
+      time: ts,
+      open: q.open?.[i], high: q.high?.[i], low: q.low?.[i], close: q.close?.[i], volume: q.volume?.[i] || 0
+    })).filter(x => [x.open,x.high,x.low,x.close].every(Number.isFinite));
+    return {
+      meta: { symbol: result.meta?.symbol || symbol, currency: result.meta?.currency, exchange: result.meta?.exchangeName, timezone: result.meta?.exchangeTimezoneName, regularMarketPrice: result.meta?.regularMarketPrice, previousClose: result.meta?.chartPreviousClose, source: 'Yahoo Finance chart endpoint', delayed: true },
+      values: rows.slice(-Math.max(50, Math.min(500, outputsize))).map(x => ({ ...x, datetime: new Date(x.time * 1000).toISOString() })),
+      status: 'ok'
+    };
+  });
+}
+async function binanceSeries(symbol, interval, outputsize) {
+  const iv = BINANCE_INTERVALS.has(interval) ? interval : '5m';
+  return cached('binance:' + symbol + ':' + iv + ':' + outputsize, 5000, async () => {
+    const params = new URLSearchParams({ symbol: symbol.toUpperCase(), interval: iv, limit: String(Math.max(50, Math.min(500, outputsize))) });
+    const rows = await jsonFetch('https://api.binance.com/api/v3/klines?' + params);
+    if (!Array.isArray(rows)) throw new Error('Crypto feed returned an unexpected response.');
+    return {
+      meta: { symbol: symbol.toUpperCase(), currency: 'USDT', exchange: 'Binance', source: 'Binance public market data', delayed: false },
+      values: rows.map(x => ({ time: Math.floor(x[0] / 1000), datetime: new Date(x[0]).toISOString(), open: Number(x[1]), high: Number(x[2]), low: Number(x[3]), close: Number(x[4]), volume: Number(x[5]) })),
+      status: 'ok'
+    };
+  });
+}
+async function yahooSearch(q) {
+  return cached('search:' + q.toLowerCase(), 3600000, async () => {
+    const data = await jsonFetch('https://query1.finance.yahoo.com/v1/finance/search?' + new URLSearchParams({ q, quotesCount: '15', newsCount: '0' }));
+    return { quotes: (data.quotes || []).filter(x => ['EQUITY','ETF','INDEX','CRYPTOCURRENCY'].includes(x.quoteType)).map(x => ({
+      symbol: x.symbol, name: x.shortname || x.longname || x.symbol, exchange: x.exchange, type: x.quoteType, currency: x.currency
+    })) };
+  });
+}
+async function quote(symbol, market) {
+  if (market === 'crypto' || /^[A-Z0-9]{5,}USDT$/.test(symbol)) {
+    const data = await jsonFetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(symbol.toUpperCase()));
+    return { symbol: data.symbol, price: Number(data.lastPrice), change: Number(data.priceChangePercent), high: Number(data.highPrice), low: Number(data.lowPrice), volume: Number(data.volume), source: 'Binance public market data', delayed: false };
+  }
+  const s = symbol.includes('.') || symbol.startsWith('^') ? symbol : symbol.toUpperCase() + '.NS';
+  const data = await jsonFetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '?range=1d&interval=5m');
+  const m = data?.chart?.result?.[0]?.meta;
+  if (!m) throw new Error('No quote returned. Try the NSE symbol with .NS.');
+  const price = Number(m.regularMarketPrice);
+  const prev = Number(m.chartPreviousClose || m.previousClose || price);
+  return { symbol: m.symbol, price, change: prev ? (price - prev) / prev * 100 : 0, high: m.regularMarketDayHigh, low: m.regularMarketDayLow, source: 'Yahoo Finance chart endpoint', delayed: true, currency: m.currency };
 }
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || '';
-  if (origin && !ALLOWED_ORIGINS.has(origin)) {
-    return send(res, 403, { error: 'Origin not allowed.' }, 'null');
-  }
+  if (origin && !ALLOWED_ORIGINS.has(origin)) return send(res, 403, { error: 'Origin not allowed.' }, 'null');
   const corsOrigin = origin || 'null';
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, {
-      'Access-Control-Allow-Origin': corsOrigin,
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      'Access-Control-Max-Age': '86400',
-      'Vary': 'Origin'
-    });
+    res.writeHead(204, { 'Access-Control-Allow-Origin': corsOrigin, 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' });
     return res.end();
   }
   const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
-  if (!rateLimit(ip)) return send(res, 429, { error: 'Too many requests. Please slow down.' }, corsOrigin);
-
+  if (!rateLimit(ip)) return send(res, 429, { error: 'Request limit reached. Wait a moment and retry.' }, corsOrigin);
   const url = new URL(req.url, 'http://localhost');
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, corsOrigin);
-  if (url.pathname === '/api/health') {
-    return send(res, 200, {
-      status: 'ok',
-      provider: 'Twelve Data',
-      apiKeyConfigured: Boolean(API_KEY),
-      timestamp: new Date().toISOString()
-    }, corsOrigin);
-  }
-  if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found.' }, corsOrigin);
-  if (!API_KEY) return send(res, 503, { error: 'Market-data backend is not configured. Add TWELVE_DATA_API_KEY to this Render web service.' }, corsOrigin);
-
+  if (url.pathname === '/api/health') return send(res, 200, {
+    status: 'ok', providers: { india: 'Yahoo Finance public chart endpoint (delayed/unofficial)', crypto: 'Binance public market data (live REST)' },
+    apiKeyRequired: false, timestamp: new Date().toISOString()
+  }, corsOrigin);
   try {
     let data;
     if (url.pathname === '/api/search') {
-      const query = (url.searchParams.get('q') || '').trim();
-      if (query.length < 2 || query.length > 60) return send(res, 400, { error: 'Search query must contain 2–60 characters.' }, corsOrigin);
-      data = await provider('/symbol_search', { symbol: query, outputsize: 30 }, 6 * 60 * 60 * 1000);
-    } else if (url.pathname === '/api/catalog') {
-      const type = url.searchParams.get('type');
-      if (!['stocks','etfs'].includes(type)) return send(res, 400, { error: 'Catalog type must be stocks or etfs.' }, corsOrigin);
-      const symbol = (url.searchParams.get('symbol') || '').trim();
-      const country = (url.searchParams.get('country') || '').trim();
-      const exchange = (url.searchParams.get('exchange') || '').trim();
-      if (!symbol && !country && !exchange) return send(res, 400, { error: 'Use a symbol, country, or exchange filter to keep catalog requests bounded.' }, corsOrigin);
-      data = await provider('/' + type, { symbol, country, exchange }, 6 * 60 * 60 * 1000);
-    } else if (url.pathname === '/api/quote') {
-      const symbol = url.searchParams.get('symbol') || '';
-      const exchange = url.searchParams.get('exchange') || '';
-      if (!validSymbol(symbol)) return send(res, 400, { error: 'Invalid symbol.' }, corsOrigin);
-      data = await provider('/quote', { symbol, exchange }, 15000);
-    } else if (url.pathname === '/api/quotes') {
-      const symbols = (url.searchParams.get('symbols') || '').split(',').map(s => s.trim()).filter(Boolean);
-      if (!symbols.length || symbols.length > 10 || symbols.some(s => !validSymbol(s))) {
-        return send(res, 400, { error: 'Provide 1–10 valid comma-separated symbols.' }, corsOrigin);
-      }
-      data = await provider('/quote', { symbol: symbols.join(',') }, 15000);
+      const q = (url.searchParams.get('q') || '').trim();
+      if (q.length < 2 || q.length > 60) return send(res, 400, { error: 'Search query must contain 2–60 characters.' }, corsOrigin);
+      data = await yahooSearch(q);
     } else if (url.pathname === '/api/series') {
-      const symbol = url.searchParams.get('symbol') || '';
-      const exchange = url.searchParams.get('exchange') || '';
-      const interval = url.searchParams.get('interval') || '1day';
+      const symbol = (url.searchParams.get('symbol') || '').trim();
+      const market = url.searchParams.get('market') || 'india';
+      const interval = url.searchParams.get('interval') || '5m';
       const outputsize = Math.min(500, Math.max(50, Number(url.searchParams.get('outputsize') || 300)));
       if (!validSymbol(symbol)) return send(res, 400, { error: 'Invalid symbol.' }, corsOrigin);
-      if (!INTERVALS.has(interval)) return send(res, 400, { error: 'Unsupported chart interval.' }, corsOrigin);
-      data = await provider('/time_series', { symbol, exchange, interval, outputsize, timezone: 'UTC', order: 'ASC' }, 60000);
-    } else if (url.pathname === '/api/usage') {
-      data = await provider('/api_usage', {}, 30000);
-    } else {
-      return send(res, 404, { error: 'Unknown API route.' }, corsOrigin);
-    }
+      if (!INTERVALS.has(interval)) return send(res, 400, { error: 'Unsupported interval.' }, corsOrigin);
+      data = market === 'crypto' ? await binanceSeries(symbol, interval, outputsize) : await yahooSeries(symbol, interval, outputsize);
+    } else if (url.pathname === '/api/quote') {
+      const symbol = (url.searchParams.get('symbol') || '').trim();
+      const market = url.searchParams.get('market') || 'india';
+      if (!validSymbol(symbol)) return send(res, 400, { error: 'Invalid symbol.' }, corsOrigin);
+      data = await quote(symbol, market);
+    } else if (url.pathname === '/api/quotes') {
+      const symbols = (url.searchParams.get('symbols') || '').split(',').map(x => x.trim()).filter(Boolean);
+      if (!symbols.length || symbols.length > 10 || symbols.some(x => !validSymbol(x))) return send(res, 400, { error: 'Provide 1–10 valid comma-separated symbols.' }, corsOrigin);
+      data = await Promise.all(symbols.map(async symbol => { try { return await quote(symbol, url.searchParams.get('market') || 'india'); } catch (e) { return { symbol, error: e.message }; } }));
+    } else return send(res, 404, { error: 'Unknown API route.' }, corsOrigin);
     return send(res, 200, data, corsOrigin);
   } catch (err) {
-    const mapped = errorResponse(err);
-    return send(res, mapped.status, mapped.body, corsOrigin);
+    const message = String(err?.message || 'Unknown data-source error');
+    return send(res, err.status || 502, { error: message.slice(0, 220) }, corsOrigin);
   }
 });
-
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('ChromeChart API listening on port ' + PORT);
-});
+server.listen(PORT, '0.0.0.0', () => console.log('ChromeChart free-data API listening on port ' + PORT));
