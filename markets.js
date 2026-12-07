@@ -18,9 +18,9 @@ async function load(){
   const response=await fetch(API+(state.kind==='INDEX'?'/indices?':'/instruments?')+params.toString());
   const data=await response.json();if(!response.ok)throw Error(data.error||'Catalogue unavailable');
   state.items=data.results||data.indices||[];state.configured=!!data.configured;
-  setMeta(state.items.length+' RECORDS · '+(data.source||'PUBLIC DIRECTORY')+' · '+(state.configured?'DATABASE CONNECTED':'DATABASE NOT CONNECTED'));
+  setMeta(state.items.length+' RECORDS · '+(data.source||'PUBLIC DIRECTORY')+' · '+(state.configured?'DATABASE CONNECTED':'GLOBAL CATALOGUE NOT PROVISIONED'));
   render();
- }catch(e){state.items=[];setMeta('CATALOGUE ERROR · '+e.message);render()}finally{state.busy=false}
+ }catch(e){state.items=[];setMeta('GLOBAL CATALOGUE SERVICE UNAVAILABLE · CHECK API DEPLOYMENT');render()}finally{state.busy=false}
 }
 function bind(){
  $('marketExchange').addEventListener('change',e=>{state.exchange=e.target.value;load()});
