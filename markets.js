@@ -1,0 +1,33 @@
+(()=>{'use strict';
+const API='https://chromechart-api.onrender.com/api';
+const $=id=>document.getElementById(id);
+const state={exchange:'NSE',kind:'INDEX',query:'',items:[],busy:false,configured:false};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function setMeta(message){$('marketDirectoryStatus').textContent=message}
+function render(){
+ const body=$('marketDirectoryRows');
+ if(!state.items.length){body.innerHTML='<tr><td colspan="4"><div class="market-dir-empty">No matching records in the connected catalogue. Search for a company or ticker to query the public symbol search. The full exchange master is enabled after an authorized NSE/BSE reference-data import.</div></td></tr>';return}
+ body.innerHTML=state.items.map(x=>{const chart=x.chart_symbol||x.chartSymbol||'';return '<tr><td><b class="sym">'+esc(x.symbol)+'</b><span class="sub">'+esc(x.display_name||x.name||'')+'</span></td><td>'+esc(x.exchange||state.exchange)+'</td><td>'+esc(x.series||x.category||x.instrument_type||'—')+'</td><td><button data-open="'+esc(chart)+'" '+(!chart?'disabled':'')+'>OPEN CHART</button></td></tr>'}).join('');
+ body.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{const symbol=b.dataset.open;if(!symbol)return;const picker=$('symbolSelect');let opt=[...picker.options].find(o=>o.value===symbol);if(!opt){opt=new Option(symbol+' · DIRECTORY',symbol);picker.add(opt)}picker.value=symbol;picker.dispatchEvent(new Event('change'));location.hash='#chartSection'}));
+}
+async function load(){
+ if(state.busy)return;state.busy=true;setMeta('LOADING CATALOGUE…');
+ try{
+  const params=new URLSearchParams({exchange:state.exchange,type:state.kind,limit:'100'});
+  if(state.query)params.set('q',state.query);
+  const response=await fetch(API+(state.kind==='INDEX'?'/indices?':'/instruments?')+params.toString());
+  const data=await response.json();if(!response.ok)throw Error(data.error||'Catalogue unavailable');
+  state.items=data.results||data.indices||[];state.configured=!!data.configured;
+  setMeta(state.items.length+' RECORDS · '+(data.source||'PUBLIC DIRECTORY')+' · '+(state.configured?'DATABASE CONNECTED':'DATABASE NOT CONNECTED'));
+  render();
+ }catch(e){state.items=[];setMeta('CATALOGUE ERROR · '+e.message);render()}finally{state.busy=false}
+}
+function bind(){
+ $('marketExchange').addEventListener('change',e=>{state.exchange=e.target.value;load()});
+ $('marketKind').addEventListener('change',e=>{state.kind=e.target.value;load()});
+ $('marketDirectorySearch').addEventListener('keydown',e=>{if(e.key==='Enter'){state.query=e.target.value.trim();load()}});
+ $('marketDirectoryFind').addEventListener('click',()=>{state.query=$('marketDirectorySearch').value.trim();load()});
+ $('marketDirectorySearch').addEventListener('input',e=>{if(!e.target.value.trim()){state.query='';load()}});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{bind();load()});else{bind();load()}
+})();
