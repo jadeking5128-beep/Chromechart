@@ -12,9 +12,9 @@ The production frontend uses this Node.js API service hosted on Render:
 ## Data providers
 
 - Indian equities: Yahoo Finance's public chart endpoint. This is unofficial, may be delayed, throttled, incomplete, or unavailable, and is not a licensed NSE/BSE real-time feed.
-- Digital assets: Binance public market-data REST endpoints, quoted in USDT for supported pairs. Availability and access may vary by region and provider policy.
+- Digital assets: Kraken public spot market-data REST endpoints, quoted in USD for configured pairs. Public endpoints do not require an API key; provider availability and reuse terms still apply.
 
-No API key is required by the current implementation. Do not add secrets to browser code or commit credentials to this repository.
+No API key is required by the current implementation. Do not add secrets to browser code or commit credentials to this repository. Kraken's public API access does not itself establish commercial display or redistribution permission; obtain written confirmation before a public commercial launch.
 
 ## Operations and limits
 
