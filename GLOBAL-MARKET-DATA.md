@@ -42,3 +42,14 @@ Adapters must implement bounded timeouts, retry only transient errors, respect p
 ## Release gates
 
 A provider is not production-enabled until commercial display and redistribution permissions are documented, the exchange coverage list is verified, timestamps and delays are measured, historical continuity is tested, and outage/rate-limit behavior is covered by automated tests. Do not use unofficial scraping endpoints as the production feed.
+
+## Provider evaluation: QUODD / Xignite
+
+QUODD (which operates the Xignite market-data product catalogue) is a candidate for the first licensed delayed-data integration. Its published Global Delayed Stock Quotes product describes more than 50 international exchanges and more than 150,000 global equities, depositary receipts and ETFs, with quote timestamps and chart-bar capabilities. Its historical product describes end-of-day and historical data across more than 80 exchanges. Actual entitlements, exchange list, chart-bar access, delay, public display, caching and redistribution must be confirmed in a written quote and agreement before integration.
+
+Useful vendor references:
+- Global delayed equities: https://www.xignite.com/Product/global-stock-quote-data
+- Global historical equities: https://www.xignite.com/product/historical-stock-prices
+- Developer portal: https://developer.quodd.com/
+
+This is a vendor candidate, not an active subscription or an implemented adapter. Do not set production readiness flags merely because an API token exists.
