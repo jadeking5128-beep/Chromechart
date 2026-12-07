@@ -53,3 +53,7 @@ Useful vendor references:
 - Developer portal: https://developer.quodd.com/
 
 This is a vendor candidate, not an active subscription or an implemented adapter. Do not set production readiness flags merely because an API token exists.
+
+## Index data scope
+
+The first Xignite adapter implements global delayed equity quotes and chart bars. Index reference records can be imported into `global_market_indices`, but index pricing/charting is not enabled by the equity adapter. Index prices require a separate index-data entitlement and a separately validated provider adapter. The UI therefore keeps index chart actions disabled until that adapter is implemented and tested; it must not route an index symbol through the equity endpoint.
