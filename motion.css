@@ -54,3 +54,39 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
  .symbol-select{max-width:44vw;min-width:115px;padding:8px 5px;font-size:9px}
  .charttop{gap:8px}
 }
+
+/* Cinematic, non-blocking motion layer */
+.chartpanel{position:relative;isolation:isolate}
+.cc-chart-status{position:absolute;right:15px;top:13px;z-index:4;display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #343434;border-radius:4px;background:#090909eF;color:#a7a7a7;font:8px var(--mono,ui-monospace,monospace);letter-spacing:.13em;opacity:0;transform:translateY(-5px);pointer-events:none;transition:opacity .25s,transform .3s,border-color .25s}
+.cc-chart-status i{width:7px;height:7px;border:1px solid #777;border-top-color:#fff;border-radius:50%;animation:ccDiscSpin .75s linear infinite}
+.cc-chart-status.cc-active{opacity:1;transform:none}
+.cc-chart-status.cc-error{border-color:#70404a;color:#ff9aaa}
+.cc-chart-status.cc-error i{border-color:#ff405d;background:#ff405d;animation:none}
+.chartpanel.cc-chart-busy #chart{filter:contrast(.98);transition:filter .3s}
+.chartpanel.cc-chart-switching .instrument{animation:ccInstrumentSwap .36s cubic-bezier(.2,.7,.2,1)}
+.chartpanel.cc-chart-switching .quote{animation:ccQuoteSwap .36s ease}
+.chartpanel.cc-chart-busy:after{content:"";position:absolute;left:0;right:0;top:0;height:1px;z-index:5;background:linear-gradient(90deg,transparent,#eee,transparent);transform:translateX(-100%);animation:ccMetalSweep 1.05s ease-in-out infinite;pointer-events:none}
+.scanner.cc-scanning .tablewrap{position:relative}
+.scanner.cc-scanning tbody tr:first-child td{color:#aaa}
+.scanner.cc-scanning .scan-progress-track i{box-shadow:0 0 14px #fff8}
+.scanner.cc-scanning .scanner-head h2:after{content:"";display:inline-block;width:5px;height:5px;margin-left:9px;vertical-align:middle;border-radius:50%;background:#ddd;box-shadow:0 0 9px #fff;animation:ccPulse 1s ease-in-out infinite}
+#scanRows tr{transition:background .2s,opacity .2s}
+#scanRows tr:hover{background:#171717}
+.cc-reveal-enabled .cc-reveal{opacity:0;transform:translateY(14px);filter:blur(2px);transition:opacity .65s cubic-bezier(.2,.7,.2,1),transform .65s cubic-bezier(.2,.7,.2,1),filter .65s;transition-delay:var(--cc-reveal-delay,0ms)}
+.cc-reveal-enabled .cc-reveal.cc-in-view{opacity:1;transform:none;filter:none}
+.nav a.cc-nav-active,.mobile-nav a.cc-nav-active{color:#f5f5f5}
+.nav a.cc-nav-active:after{right:0}
+.mobile-nav a.cc-nav-active span{color:#fff;text-shadow:0 0 12px #fff7}
+.cc-tap{animation:ccTapFlash .42s ease}
+#chart{transition:filter .3s}
+.panel:focus-within{border-color:#555}
+@keyframes ccMetalSweep{to{transform:translateX(100%)}}
+@keyframes ccInstrumentSwap{0%{opacity:.5;transform:translateY(5px);filter:blur(3px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes ccQuoteSwap{0%{opacity:.35;transform:translateX(7px)}100%{opacity:1;transform:none}}
+@keyframes ccPulse{50%{opacity:.25;box-shadow:0 0 2px #fff}}
+@keyframes ccTapFlash{0%{filter:brightness(1.8)}100%{filter:none}}
+@media(prefers-reduced-motion:reduce){
+ .cc-chart-status i,.chartpanel.cc-chart-busy:after,.scanner.cc-scanning .scanner-head h2:after{animation:none}
+ .cc-reveal-enabled .cc-reveal{opacity:1;transform:none;filter:none}
+}
+@media(max-width:600px){.cc-chart-status{top:8px;right:8px;padding:6px 8px;font-size:7px}}
