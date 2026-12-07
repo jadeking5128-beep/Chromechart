@@ -151,18 +151,123 @@ async function quote(symbol, market) {
   return { symbol: m.symbol, price, change: prev ? (price - prev) / prev * 100 : 0, high: m.regularMarketDayHigh, low: m.regularMarketDayLow, source: 'Yahoo Finance chart endpoint', delayed: true, currency: m.currency };
 }
 
+async function supabaseRest(path, options = {}) {
+  const base = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !key) return null;
+  const response = await fetch(base.replace(/\/$/, '') + '/rest/v1/' + path, {
+    ...options,
+    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', ...(options.headers || {}) },
+    signal: AbortSignal.timeout(12000)
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.message || body.error || ('Supabase HTTP ' + response.status));
+  return body;
+}
+async function readJson(req, limit = 2_000_000) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > limit) throw new Error('Request body too large.');
+  }
+  return JSON.parse(body || '{}');
+}
+const FALLBACK_INDICES = [
+  {exchange:'NSE',symbol:'NIFTY50',display_name:'NIFTY 50',category:'BROAD MARKET',chart_symbol:'^NSEI'},
+  {exchange:'NSE',symbol:'BANKNIFTY',display_name:'NIFTY BANK',category:'BANKING',chart_symbol:'^NSEBANK'},
+  {exchange:'NSE',symbol:'NIFTY100',display_name:'NIFTY 100',category:'BROAD MARKET',chart_symbol:'^CNX100'},
+  {exchange:'NSE',symbol:'NIFTY200',display_name:'NIFTY 200',category:'BROAD MARKET',chart_symbol:'^CNX200'},
+  {exchange:'NSE',symbol:'NIFTY500',display_name:'NIFTY 500',category:'BROAD MARKET',chart_symbol:'^CRSLDX'},
+  {exchange:'NSE',symbol:'FINNIFTY',display_name:'NIFTY FINANCIAL SERVICES',category:'FINANCIAL SERVICES',chart_symbol:'^CNXFINANCE'},
+  {exchange:'NSE',symbol:'NIFTYIT',display_name:'NIFTY IT',category:'INFORMATION TECHNOLOGY',chart_symbol:'^CNXIT'},
+  {exchange:'NSE',symbol:'NIFTYAUTO',display_name:'NIFTY AUTO',category:'AUTOMOBILE',chart_symbol:'^CNXAUTO'},
+  {exchange:'NSE',symbol:'NIFTYPHARMA',display_name:'NIFTY PHARMA',category:'PHARMACEUTICALS',chart_symbol:'^CNXPHARMA'},
+  {exchange:'NSE',symbol:'NIFTYFMCG',display_name:'NIFTY FMCG',category:'FMCG',chart_symbol:'^CNXFMCG'},
+  {exchange:'NSE',symbol:'NIFTYMETAL',display_name:'NIFTY METAL',category:'METALS',chart_symbol:'^CNXMETAL'},
+  {exchange:'BSE',symbol:'SENSEX',display_name:'S&P BSE SENSEX',category:'BROAD MARKET',chart_symbol:'^BSESN'},
+  {exchange:'BSE',symbol:'BSE100',display_name:'S&P BSE 100',category:'BROAD MARKET',chart_symbol:null},
+  {exchange:'BSE',symbol:'BSE200',display_name:'S&P BSE 200',category:'BROAD MARKET',chart_symbol:null},
+  {exchange:'BSE',symbol:'BSE500',display_name:'S&P BSE 500',category:'BROAD MARKET',chart_symbol:null},
+  {exchange:'BSE',symbol:'BSEMIDCAP',display_name:'S&P BSE MIDCAP',category:'MID CAP',chart_symbol:null},
+  {exchange:'BSE',symbol:'BSESMALLCAP',display_name:'S&P BSE SMALLCAP',category:'SMALL CAP',chart_symbol:null}
+];
+
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || '';
   if (origin && !ALLOWED_ORIGINS.has(origin)) return send(res, 403, { error: 'Origin not allowed.' }, 'null');
   const corsOrigin = origin || 'null';
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'Access-Control-Allow-Origin': corsOrigin, 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' });
+    res.writeHead(204, { 'Access-Control-Allow-Origin': corsOrigin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin' });
     return res.end();
   }
   const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
   if (!rateLimit(ip)) return send(res, 429, { error: 'Request limit reached. Wait a moment and retry.' }, corsOrigin);
   const url = new URL(req.url, 'http://localhost');
+  if (req.method === 'POST' && url.pathname === '/api/admin/instruments/import') {
+    const token = process.env.MARKET_CATALOG_IMPORT_TOKEN;
+    if (!token || req.headers.authorization !== 'Bearer ' + token) return send(res, 401, { error: 'Unauthorized catalogue import.' }, corsOrigin);
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return send(res, 503, { error: 'Supabase catalogue storage is not configured.' }, corsOrigin);
+    try {
+      const payload = await readJson(req);
+      const rows = Array.isArray(payload.instruments) ? payload.instruments : [];
+      if (!rows.length || rows.length > 5000) return send(res, 400, { error: 'Provide 1–5000 normalized instruments.' }, corsOrigin);
+      const normalized = rows.map(x => ({
+        exchange: String(x.exchange || '').toUpperCase(),
+        symbol: String(x.symbol || '').trim().toUpperCase(),
+        display_name: String(x.display_name || '').trim(),
+        instrument_type: String(x.instrument_type || 'EQUITY').toUpperCase(),
+        series: String(x.series || ''),
+        isin: x.isin ? String(x.isin).trim().toUpperCase() : null,
+        scrip_code: x.scrip_code ? String(x.scrip_code).trim() : null,
+        chart_symbol: x.chart_symbol ? String(x.chart_symbol).trim() : null,
+        currency: String(x.currency || 'INR').toUpperCase(),
+        active: x.active !== false,
+        source: String(payload.source || 'authorized_reference_import').slice(0,100),
+        source_as_of: payload.source_as_of || null,
+        metadata: x.metadata && typeof x.metadata === 'object' ? x.metadata : {}
+      }));
+      if (normalized.some(x => !['NSE','BSE'].includes(x.exchange) || !x.symbol || !x.display_name || !['EQUITY','ETF','INDEX','DEBT','REIT','INVIT','PREFERENCE','WARRANT','OTHER'].includes(x.instrument_type))) return send(res, 400, { error: 'Invalid exchange, symbol, display name or instrument type in import.' }, corsOrigin);
+      const result = await supabaseRest('market_instruments?on_conflict=exchange,symbol,series', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(normalized) });
+      return send(res, 200, { status: 'ok', imported: normalized.length, source: payload.source || 'authorized_reference_import', source_as_of: payload.source_as_of || null }, corsOrigin);
+    } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
+  }
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, corsOrigin);
+  if (url.pathname === '/api/catalog/status') {
+    try {
+      const rows = await supabaseRest('market_instruments?select=id&active=eq.true&limit=1');
+      return send(res, 200, { configured: !!rows, status: rows ? 'connected' : 'not_configured', source: rows ? 'Supabase market catalogue' : 'public symbol search fallback' }, corsOrigin);
+    } catch (e) { return send(res, 503, { configured: true, status: 'error', error: e.message }, corsOrigin); }
+  }
+  if (url.pathname === '/api/indices') {
+    try {
+      const exchange = (url.searchParams.get('exchange') || 'NSE').toUpperCase();
+      const q = (url.searchParams.get('q') || '').trim();
+      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 100)));
+      if (!['NSE','BSE'].includes(exchange)) return send(res,400,{error:'Exchange must be NSE or BSE.'},corsOrigin);
+      const filter = q ? '&or=(symbol.ilike.*' + encodeURIComponent(q) + '*,display_name.ilike.*' + encodeURIComponent(q) + '*)' : '';
+      const rows = await supabaseRest('market_indices?select=exchange,symbol,display_name,category,chart_symbol,source_as_of&exchange=eq.' + exchange + '&active=eq.true&order=display_name.asc&limit=' + limit + filter);
+      const results = rows || FALLBACK_INDICES.filter(x => x.exchange === exchange).filter(x => !q || (x.symbol+' '+x.display_name).toLowerCase().includes(q.toLowerCase()));
+      return send(res,200,{results,configured:!!rows,source:rows?'Supabase index catalogue':'curated index starter list'},corsOrigin);
+    } catch(e) { return send(res,502,{error:e.message},corsOrigin); }
+  }
+  if (url.pathname === '/api/instruments') {
+    const exchange = (url.searchParams.get('exchange') || 'NSE').toUpperCase();
+    const type = (url.searchParams.get('type') || 'EQUITY').toUpperCase();
+    const q = (url.searchParams.get('q') || '').trim();
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+    if (!['NSE','BSE'].includes(exchange)) return send(res,400,{error:'Exchange must be NSE or BSE.'},corsOrigin);
+    if (!['EQUITY','ETF','DEBT','REIT','INVIT','PREFERENCE','WARRANT','OTHER'].includes(type)) return send(res,400,{error:'Unsupported instrument type.'},corsOrigin);
+    try {
+      const filter = q ? '&or=(symbol.ilike.*' + encodeURIComponent(q) + '*,display_name.ilike.*' + encodeURIComponent(q) + '*,isin.ilike.*' + encodeURIComponent(q) + '*)' : '';
+      const rows = await supabaseRest('market_instruments?select=exchange,symbol,display_name,instrument_type,series,isin,scrip_code,chart_symbol,source_as_of&exchange=eq.' + exchange + '&instrument_type=eq.' + type + '&active=eq.true&order=symbol.asc&limit=' + limit + filter);
+      if (rows) return send(res,200,{results:rows,configured:true,source:'Supabase instrument master'},corsOrigin);
+      if (!q) return send(res,200,{results:[],configured:false,source:'Catalogue not configured'},corsOrigin);
+      const found = await yahooSearch(q);
+      const suffix = exchange === 'NSE' ? '.NS' : '.BO';
+      const results = (found.quotes || []).filter(x => x.symbol.endsWith(suffix) && (type === 'ETF' ? x.quoteType === 'ETF' : x.quoteType === 'EQUITY')).slice(0,limit).map(x=>({exchange,symbol:x.symbol.slice(0,-3),display_name:x.name,instrument_type:type,chart_symbol:x.symbol,source:'Yahoo Finance public symbol search'}));
+      return send(res,200,{results,configured:false,source:'Yahoo Finance public symbol search'},corsOrigin);
+    } catch(e) { return send(res,502,{error:e.message},corsOrigin); }
+  }
   if (url.pathname === '/api/health') return send(res, 200, {
     status: 'ok', providers: { india: 'Yahoo Finance public chart endpoint (delayed/unofficial)', crypto: 'Kraken public spot market data (USD pairs)' },
     apiKeyRequired: false, timestamp: new Date().toISOString()
