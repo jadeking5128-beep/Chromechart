@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>CHROMECHART — Access Window</title>
+<style>
+:root{color-scheme:dark;--bg:#080808;--panel:#101010;--line:#292929;--muted:#777;--white:#f2f2f0;--soft:#b8b8b4}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--white);font-family:Inter,Arial,Helvetica,sans-serif;min-height:100vh;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+.noise{position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:5;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E")}
+header{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,76px);position:relative;z-index:2}
+.brand{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:800;letter-spacing:.19em}.mark{width:27px;height:27px;border:1px solid #777;border-radius:50%;display:grid;place-items:center;font-size:11px}
+.header-right{font:10px/1.4 ui-monospace,monospace;color:var(--soft);letter-spacing:.14em;display:flex;align-items:center;gap:10px}.dot{width:6px;height:6px;border-radius:50%;background:#ddd;box-shadow:0 0 12px #fff;animation:pulse 1.8s infinite}
+main{width:min(1180px,90vw);margin:0 auto;position:relative;z-index:1}.hero{min-height:calc(100vh - 76px);display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:clamp(35px,7vw,110px);padding:75px 0 90px}
+.eyebrow{font:10px/1.5 ui-monospace,monospace;color:var(--soft);letter-spacing:.2em;text-transform:uppercase;display:flex;align-items:center;gap:12px}.eyebrow:before{content:"";width:28px;height:1px;background:#aaa}
+h1{font-size:clamp(54px,8vw,112px);line-height:.88;letter-spacing:-.085em;margin:28px 0 25px;font-weight:750}h1 span{display:block;color:#777}
+.intro{max-width:440px;color:#92928e;font-size:14px;line-height:1.8;margin:0 0 34px}.meta{display:flex;gap:24px;flex-wrap:wrap;color:#777;font:10px ui-monospace,monospace;letter-spacing:.1em}.meta b{color:#ddd;font-weight:500}
+.count-panel{border:1px solid #303030;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.008));padding:clamp(24px,4vw,42px);position:relative;overflow:hidden;box-shadow:0 30px 100px #0008;animation:rise .9s both}
+.count-panel:before{content:"";position:absolute;width:320px;height:320px;border:1px solid #ffffff0c;border-radius:50%;right:-140px;top:-180px;box-shadow:0 0 0 35px #ffffff05,0 0 0 70px #ffffff03}
+.panel-top{display:flex;justify-content:space-between;align-items:center;color:#858581;font:9px ui-monospace,monospace;letter-spacing:.16em;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.timer{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:38px 0 28px}.unit{text-align:left}.number{font:clamp(34px,5vw,56px)/1 ui-monospace,monospace;letter-spacing:-.08em}.unit-label{font:9px ui-monospace,monospace;color:#747470;letter-spacing:.17em;margin-top:12px}
+.progress-track{height:2px;background:#292929;overflow:hidden}.progress-fill{height:100%;width:0;background:#eee;transition:width .7s ease}
+.launch-row{display:flex;justify-content:space-between;margin-top:14px;font:9px ui-monospace,monospace;color:#73736f;letter-spacing:.12em}
+.access{border-top:1px solid var(--line);padding-top:26px;margin-top:10px}.access-label{display:flex;justify-content:space-between;color:#aaa;font:10px ui-monospace,monospace;letter-spacing:.14em;margin-bottom:15px}
+.access-form{display:flex;gap:9px}.access-form input{min-width:0;flex:1;background:#080808;border:1px solid #353535;color:white;padding:15px 16px;font:14px ui-monospace,monospace;letter-spacing:.35em;outline:none;transition:border .25s}.access-form input:focus{border-color:#aaa}.access-form button{background:#eee;color:#080808;border:0;padding:0 22px;font:10px ui-monospace,monospace;letter-spacing:.12em;cursor:pointer;transition:background .25s,transform .25s}.access-form button:hover{background:#fff;transform:translateY(-2px)}
+.feedback{height:18px;margin:10px 0 0;font:10px ui-monospace,monospace;color:#a7a7a2}.gate-note{font-size:10px;color:#666;line-height:1.6;margin-top:12px}
+.chart-strip{height:100px;position:absolute;left:0;right:0;bottom:0;opacity:.22;pointer-events:none}.chart-strip svg{width:100%;height:100%}
+footer{border-top:1px solid var(--line);padding:20px 0 30px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:#666;font:9px ui-monospace,monospace;letter-spacing:.1em;position:relative;z-index:1}
+@keyframes pulse{50%{opacity:.35;box-shadow:0 0 2px #fff}}@keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:800px){.hero{grid-template-columns:1fr;gap:45px;padding:65px 0 80px;min-height:auto}.copy{padding-top:12px}h1{font-size:clamp(60px,16vw,100px)}.count-panel{max-width:600px}.chart-strip{height:65px}}
+@media(max-width:430px){header{height:64px;padding:0 18px}.brand{font-size:11px}.header-right{font-size:8px}.timer{gap:5px}.number{font-size:34px}.unit-label{font-size:8px}.access-form button{padding:0 14px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<header><div class="brand"><div class="mark">C</div>CHROMECHART</div><div class="header-right"><span class="dot"></span> SYSTEM PRE-LAUNCH</div></header>
+<main>
+<section class="hero">
+<div class="copy">
+<div class="eyebrow">MARKET INTELLIGENCE / 001</div>
+<h1>READ THE<br><span>MARKET.</span></h1>
+<p class="intro">A new market research experience is taking shape. Clearer visualisations, structured analysis, and a focused workspace — built for people who want to understand the data.</p>
+<div class="meta"><span>STATUS <b>IN DEVELOPMENT</b></span><span>RELEASE <b>19 DEC 2026</b></span></div>
+</div>
+<div class="count-panel">
+<div class="panel-top"><span>01 / RELEASE WINDOW</span><span>CC—001</span></div>
+<div class="timer" aria-label="Time until release">
+<div class="unit"><div class="number" id="days">12</div><div class="unit-label">DAYS</div></div>
+<div class="unit"><div class="number" id="hours">00</div><div class="unit-label">HOURS</div></div>
+<div class="unit"><div class="number" id="minutes">00</div><div class="unit-label">MINUTES</div></div>
+<div class="unit"><div class="number" id="seconds">00</div><div class="unit-label">SECONDS</div></div>
+</div>
+<div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+<div class="launch-row"><span>COUNTDOWN ACTIVE</span><span id="percent">0% COMPLETE</span></div>
+<div class="access">
+<div class="access-label"><span>EARLY ACCESS</span><span>AUTH / 001</span></div>
+<form class="access-form" id="accessForm">
+<input id="accessCode" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="ENTER CODE" aria-label="Early access code" required>
+<button type="submit">UNLOCK ↗</button>
+</form>
+<div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+<div class="gate-note">Early access preview. This front-end code gate is for a visual prototype only; it does not protect private content or replace server-side authentication.</div>
+</div>
+</div>
+</section>
+<footer><span>CHROMECHART © 2026</span><span>BUILT FOR CLARITY. NOT FINANCIAL ADVICE.</span><span>PREVIEW BUILD / 0.1.0</span></footer>
+</main>
+<div class="chart-strip" aria-hidden="true"><svg viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 92 L80 88 L140 95 L220 72 L280 81 L350 48 L420 66 L490 58 L560 76 L640 38 L710 52 L780 28 L850 45 L920 24 L990 47 L1060 31 L1130 58 L1200 34 L1270 43 L1340 18 L1440 28" fill="none" stroke="#eee" stroke-width="1.2"/><path d="M0 92 L80 88 L140 95 L220 72 L280 81 L350 48 L420 66 L490 58 L560 76 L640 38 L710 52 L780 28 L850 45 L920 24 L990 47 L1060 31 L1130 58 L1200 34 L1270 43 L1340 18 L1440 28 L1440 120 L0 120Z" fill="url(#g)"/><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="white" stop-opacity=".14"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs></svg></div>
+<script>
+(() => {
+  const launchAt = new Date("2026-12-19T17:45:05+05:30").getTime();
+  const startAt = launchAt - 12 * 24 * 60 * 60 * 1000;
+  const $ = id => document.getElementById(id);
+  function tick() {
+    const now = Date.now();
+    const remaining = Math.max(0, launchAt - now);
+    const d = Math.floor(remaining / 86400000);
+    const h = Math.floor((remaining % 86400000) / 3600000);
+    const m = Math.floor((remaining % 3600000) / 60000);
+    const s = Math.floor((remaining % 60000) / 1000);
+    $("days").textContent = String(d).padStart(2,"0");
+    $("hours").textContent = String(h).padStart(2,"0");
+    $("minutes").textContent = String(m).padStart(2,"0");
+    $("seconds").textContent = String(s).padStart(2,"0");
+    const progress = Math.min(100, Math.max(0, ((now - startAt) / (launchAt - startAt)) * 100));
+    $("progress").style.width = progress + "%";
+    $("percent").textContent = Math.floor(progress) + "% COMPLETE";
+    if (remaining === 0) $("feedback").textContent = "RELEASE WINDOW REACHED.";
+  }
+  tick(); setInterval(tick, 1000);
+  $("accessForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const code = $("accessCode").value.trim();
+    if (code === "0011") {
+      $("feedback").textContent = "CODE ACCEPTED — PREVIEW GATE OPEN.";
+      $("feedback").style.color = "#e8e8e4";
+      sessionStorage.setItem("chromechart_preview_unlocked", "1");
+      $("accessCode").value = "";
+    } else {
+      $("feedback").textContent = "INVALID CODE — TRY AGAIN.";
+      $("feedback").style.color = "#999";
+      $("accessCode").select();
+    }
+  });
+})();
+</script>
+</body>
+</html>
