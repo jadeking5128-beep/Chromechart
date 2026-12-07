@@ -39,3 +39,24 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
 @keyframes ccShimmer{to{background-position:-220% 0}}
 @keyframes ccRowIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#ccBoot{transition:none}}
+
+/* Navigation and instrument selection */
+.nav{align-items:center;gap:clamp(12px,2vw,25px)}
+.nav a{position:relative;padding:8px 0;color:#929292;font-size:9px;letter-spacing:.14em}
+.nav a:after{content:"";position:absolute;left:0;right:100%;bottom:1px;height:1px;background:linear-gradient(90deg,#777,#fff);transition:right .25s ease}
+.nav a:hover:after,.nav a:focus-visible:after{right:0}
+.symbol-select{max-width:min(260px,34vw);min-width:150px;background:linear-gradient(145deg,#171717,#090909);border:1px solid #393939;border-radius:6px;color:#e6e6e6;padding:9px 30px 9px 11px;font:10px var(--mono,ui-monospace,monospace);letter-spacing:.03em;outline:none}
+.symbol-select:focus{border-color:#aaa;box-shadow:0 0 0 2px #ffffff12}
+.symbol-select option{background:#0b0b0b;color:#eee}
+.mobile-nav{display:none}
+@media(max-width:600px){
+ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+ header{padding-inline:13px}
+ .headright>span:last-child{display:none}
+ .mobile-nav{position:fixed;z-index:60;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);padding:7px 5px;background:#0a0a0aeF;border:1px solid #363636;border-radius:12px;box-shadow:0 12px 35px #000c;backdrop-filter:blur(18px)}
+ .mobile-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#898989;font:8px var(--mono,ui-monospace,monospace);letter-spacing:.1em;padding:4px 0;transition:color .2s}
+ .mobile-nav a:active,.mobile-nav a:focus-visible{color:#fff}
+ .mobile-nav a span{font:16px Arial,sans-serif;color:#d7d7d7}
+ .symbol-select{max-width:44vw;min-width:115px;padding:8px 5px;font-size:9px}
+ .charttop{gap:8px}
+}
