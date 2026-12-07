@@ -235,7 +235,13 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/catalog/status') {
     try {
       const rows = await supabaseRest('market_instruments?select=id&active=eq.true&limit=1');
-      return send(res, 200, { configured: !!rows, status: rows ? 'connected' : 'not_configured', source: rows ? 'Supabase market catalogue' : 'public symbol search fallback' }, corsOrigin);
+      const connected = rows !== null;
+      return send(res, 200, {
+        configured: connected,
+        catalogueAvailable: Array.isArray(rows) && rows.length > 0,
+        status: connected ? 'connected' : 'not_configured',
+        source: connected ? 'Supabase market catalogue' : 'public symbol search fallback'
+      }, corsOrigin);
     } catch (e) { return send(res, 503, { configured: true, status: 'error', error: e.message }, corsOrigin); }
   }
   if (url.pathname === '/api/indices') {
@@ -269,8 +275,14 @@ const server = http.createServer(async (req, res) => {
     } catch(e) { return send(res,502,{error:e.message},corsOrigin); }
   }
   if (url.pathname === '/api/health') return send(res, 200, {
-    status: 'ok', providers: { india: 'Yahoo Finance public chart endpoint (delayed/unofficial)', crypto: 'Kraken public spot market data (USD pairs)' },
-    apiKeyRequired: false, timestamp: new Date().toISOString()
+    status: 'ok',
+    providers: {
+      india: 'Yahoo Finance public chart endpoint (delayed; unofficial)',
+      crypto: 'Kraken public spot market data (USD pairs)'
+    },
+    catalogueApi: true,
+    apiKeyRequired: false,
+    timestamp: new Date().toISOString()
   }, corsOrigin);
   try {
     let data;
