@@ -2,13 +2,14 @@
 
 ## Data scope
 
-The production interface requests OHLCV data from the ChromeChart API hosted on Render.
+The interface separates chart display from programmatic market data.
 
-- Indian equities: Yahoo Finance public chart endpoint. Data may be delayed, rate-limited, incomplete, or unavailable. This is not an official NSE/BSE real-time feed.
-- Digital assets: Kraken public spot market-data endpoints for supported USD pairs. Public access does not itself establish commercial redistribution rights; confirm provider terms before launch.
-- No API key is required by the current implementation.
+- Global equities: TradingView's embedded Advanced Chart widget supplies a human-readable public chart for markets and symbols supported by TradingView. ChromeChart does not scrape, extract, cache or calculate on the widget's underlying data. Data availability and delay vary by market and exchange entitlement.
+- Digital assets: the ChromeChart API uses Kraken public OHLC and ticker endpoints for configured USD pairs. Kraken public endpoints do not require an account; commercial redistribution rights must still be checked for the intended deployment.
+- Global equity quotes and OHLCV API routes remain gated behind a separately licensed provider and verified exchange/instrument mappings. The former unofficial Yahoo Finance fallback has been removed.
+- No Twelve Data API key is required for the current public-widget and Kraken paths.
 
-The providers' public endpoints are not guaranteed service-level feeds and may change or restrict access. The app does not claim complete coverage of every listed security or licensed real-time exchange data.
+TradingView widgets are display-only and do not provide an API for retrieving their chart data. They must not be used as input to the ChromeChart scanner or other machine-driven calculations.
 
 ## Indicators and chart references
 
