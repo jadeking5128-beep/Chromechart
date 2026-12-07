@@ -5,81 +5,56 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const kraken = require('../providers/kraken');
 
-test('unofficial Yahoo Finance equity fallback is absent', () => {
+test('strict public-data mode contains no paid or credentialed provider adapters', () => {
+  assert.equal(source.includes('XIGNITE_API_TOKEN'), false);
+  assert.equal(source.includes('SUPABASE_SERVICE_ROLE_KEY'), false);
+  assert.equal(source.includes('SUPABASE_ANON_KEY'), false);
+  assert.equal(source.includes('TWELVE_DATA_API_KEY'), false);
   assert.equal(source.includes('query1.finance.yahoo.com'), false);
-  assert.equal(source.includes('yahooSeries'), false);
-  assert.equal(source.includes('ALLOW_UNOFFICIAL_MARKET_DATA'), false);
 });
 
-test('global equity API routes retain the licensed-provider gate', () => {
-  assert.equal(source.includes('Licensed global market-data provider is not connected.'), true);
-  assert.equal(source.includes('Global equity quotes are not available from this API.'), true);
+test('global equities remain hosted-widget-only and never become scanner data', () => {
+  assert.equal(source.includes('hosted_widget_display_only'), true);
+  assert.equal(source.includes('Programmatic equity candles are disabled in strict no-key mode.'), true);
+  assert.equal(source.includes('Kraken public spot REST'), true);
 });
 
-test('crypto market data remains on Kraken public endpoints', () => {
-  assert.equal(source.includes('https://api.kraken.com/0/public/OHLC'), true);
-  assert.equal(source.includes('https://api.kraken.com/0/public/Ticker'), true);
+test('Kraken pair symbols normalize BTC and DOGE aliases', () => {
+  assert.equal(kraken.canonicalSymbol('BTC/USD'), 'XBTUSD');
+  assert.equal(kraken.canonicalSymbol('DOGEUSD'), 'XDGUSD');
+  assert.equal(kraken.canonicalSymbol('ETHUSDT'), 'ETHUSD');
+  assert.equal(kraken.displaySymbol({ wsname: 'XBT/USD', altname: 'XBTUSD' }), 'BTCUSD');
+  assert.equal(kraken.displaySymbol({ wsname: 'XDG/USD', altname: 'XDGUSD' }), 'DOGEUSD');
 });
 
-const xignite = require('../providers/xignite');
-
-test('Xignite is disabled unless provider, token and license confirmation are all present', () => {
-  assert.equal(xignite.configured({ MARKET_DATA_PROVIDER: 'xignite', XIGNITE_API_TOKEN: 'token' }), false);
-  assert.equal(xignite.configured({ MARKET_DATA_PROVIDER: 'xignite', XIGNITE_API_TOKEN: 'token', MARKET_DATA_LICENSE_CONFIRMED: 'true' }), true);
-  assert.equal(xignite.configured({ MARKET_DATA_PROVIDER: 'other', XIGNITE_API_TOKEN: 'token', MARKET_DATA_LICENSE_CONFIRMED: 'true' }), false);
-});
-
-test('Xignite candle normalization removes invalid bars and deduplicates timestamps', () => {
+test('Kraken candle normalization rejects invalid OHLC and deduplicates timestamps', () => {
   const rows = [
-    { StartDate: '2026-12-01', StartTime: '10:00', UTCOffset: 0, Open: 10, High: 12, Low: 9, Close: 11, Volume: 100 },
-    { StartDate: '2026-12-01', StartTime: '10:00', UTCOffset: 0, Open: 10, High: 13, Low: 9, Close: 12, Volume: 120 },
-    { StartDate: '2026-12-01', StartTime: '10:05', UTCOffset: 0, Open: 10, High: 9, Low: 8, Close: 11, Volume: 100 },
-    { StartDate: '2026-12-01', StartTime: '10:10', UTCOffset: 0, Open: 10, High: 12, Low: 9, Close: 11, Volume: -1 }
+    [1764540000, '10', '12', '9', '11', '10.5', '100', 10],
+    [1764540000, '10', '13', '9', '12', '11', '120', 11],
+    [1764540300, '10', '9', '8', '11', '10', '100', 9],
+    [1764540600, '10', '12', '9', '11', '10', '-1', 8]
   ];
-  const result = xignite.normalizeCandles(rows, 'TEST');
-  assert.equal(result.length, 1);
-  assert.equal(result[0].high, 13);
-  assert.equal(result[0].volume, 120);
+  const values = kraken.normalizeCandles(rows);
+  assert.equal(values.length, 1);
+  assert.equal(values[0].high, 13);
+  assert.equal(values[0].volume, 120);
 });
 
-test('Xignite candle normalization sorts bars by source timestamp', () => {
-  const rows = ['10:05','10:00'].map((time, i) => ({
-    StartDate: '2026-12-01', StartTime: time, UTCOffset: 0,
-    Open: 10+i, High: 12+i, Low: 9+i, Close: 11+i, Volume: 100
-  }));
-  const result = xignite.normalizeCandles(rows, 'TEST');
-  assert.equal(result.length, 2);
-  assert.ok(result[0].time < result[1].time);
+test('Kraken candles are sorted by source timestamp', () => {
+  const rows = [
+    [1764540300, '11', '13', '10', '12', '12', '80', 7],
+    [1764540000, '10', '12', '9', '11', '10.5', '100', 10]
+  ];
+  const values = kraken.normalizeCandles(rows);
+  assert.equal(values.length, 2);
+  assert.ok(values[0].time < values[1].time);
 });
 
-
-const supabaseAccess = require('../providers/supabase-access');
-
-test('Supabase catalogue reads prefer the public anon key', () => {
-  const credentials = supabaseAccess.getCredentials('GET', {
-    SUPABASE_URL: 'https://example.supabase.co/',
-    SUPABASE_ANON_KEY: 'anon-key',
-    SUPABASE_SERVICE_ROLE_KEY: 'service-key'
-  });
-  assert.deepEqual(credentials, { base: 'https://example.supabase.co', key: 'anon-key' });
-});
-
-test('Supabase writes require the service-role key', () => {
-  assert.equal(supabaseAccess.getCredentials('POST', {
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_ANON_KEY: 'anon-key'
-  }), null);
-  assert.deepEqual(supabaseAccess.getCredentials('POST', {
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_ANON_KEY: 'anon-key',
-    SUPABASE_SERVICE_ROLE_KEY: 'service-key'
-  }), { base: 'https://example.supabase.co', key: 'service-key' });
-});
-
-test('Supabase read access retains service-role compatibility when no anon key is set', () => {
-  assert.deepEqual(supabaseAccess.getCredentials('GET', {
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_SERVICE_ROLE_KEY: 'service-key'
-  }), { base: 'https://example.supabase.co', key: 'service-key' });
+test('Kraken interval mapping is explicit and rejects unsupported values', () => {
+  assert.equal(kraken.INTERVALS['1d'], 1440);
+  assert.equal(kraken.INTERVALS['1wk'], 10080);
+  assert.equal(kraken.INTERVALS['5m'], 5);
+  assert.equal(kraken.INTERVALS['1s'], undefined);
 });
