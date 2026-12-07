@@ -3,6 +3,7 @@
 const http = require('node:http');
 const { URL } = require('node:url');
 const xignite = require('./providers/xignite');
+const supabaseAccess = require('./providers/supabase-access');
 
 const PORT = Number(process.env.PORT || 10000);
 const ALLOWED_ORIGINS = new Set(
@@ -114,12 +115,11 @@ async function quote(symbol, market) {
 }
 
 async function supabaseRest(path, options = {}) {
-  const base = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !key) return null;
-  const response = await fetch(base.replace(/\/$/, '') + '/rest/v1/' + path, {
+  const credentials = supabaseAccess.getCredentials(options.method || 'GET', process.env);
+  if (!credentials) return null;
+  const response = await fetch(credentials.base + '/rest/v1/' + path, {
     ...options,
-    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', ...(options.headers || {}) },
+    headers: { apikey: credentials.key, Authorization: 'Bearer ' + credentials.key, 'Content-Type': 'application/json', ...(options.headers || {}) },
     signal: AbortSignal.timeout(12000)
   });
   const body = await response.json().catch(() => ({}));
