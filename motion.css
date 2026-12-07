@@ -16,16 +16,10 @@ body.cc-ready .wrap{animation:ccPageIn .65s cubic-bezier(.2,.7,.2,1) both}
 body.cc-ready .panel{animation:ccPanelIn .55s cubic-bezier(.2,.7,.2,1) both}
 body.cc-ready .panel:nth-of-type(2n){animation-delay:70ms}
 #chart{position:relative}
-.cc-chart-loading{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:#080808eF;backdrop-filter:blur(5px);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
-.cc-chart-loading.cc-visible{opacity:1;visibility:visible}
-.cc-chart-loader{display:flex;align-items:center;gap:11px;color:#aaa;font:9px var(--mono,ui-monospace,monospace);letter-spacing:.16em}
-.cc-chart-ring{width:17px;height:17px;border:1px solid #555;border-top-color:#fff;border-radius:50%;animation:ccRing .8s linear infinite}
 #scanStatus{transition:color .2s}
 #scanStatus.cc-running{color:#eee;text-shadow:0 0 12px #fff5}
 .scan-progress-track{height:2px;background:#1d1d1d;overflow:hidden}
 .scan-progress-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#666,#eee);box-shadow:0 0 10px #fff6;transition:width .22s ease}
-#chartSection.cc-updating{border-color:#777;box-shadow:0 0 0 1px #fff1,0 12px 45px #0008}
-#chartSection.cc-updating .charttop{background:linear-gradient(90deg,#101010,#181818,#101010);background-size:220% 100%;animation:ccShimmer 1.2s linear infinite}
 #scanRows tr{animation:ccRowIn .28s ease both}
 #scanRows tr:nth-child(2n){animation-delay:20ms}
 .panel,.ticker,.rankrow,.zone,.timeframes button,.charttoggles button,.scanner-actions button{transition:background-color .24s,border-color .24s,box-shadow .24s,transform .24s}
