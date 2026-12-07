@@ -11,7 +11,7 @@ const ALLOWED_ORIGINS = new Set(
 const cache = new Map();
 const requestCounts = new Map();
 const INTERVALS = new Set(['1m','2m','5m','15m','30m','60m','90m','1h','1d','5d','1wk','1mo','3mo']);
-const BINANCE_INTERVALS = new Set(['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M']);
+const KRAKEN_INTERVALS = { '1m': 1, '2m': 5, '5m': 5, '15m': 15, '30m': 30, '60m': 60, '90m': 60, '1h': 60, '1d': 1440, '5d': 1440, '1wk': 10080, '1mo': 21600, '3mo': 21600 };
 
 function send(res, status, payload, origin) {
   res.writeHead(status, {
@@ -24,7 +24,7 @@ function send(res, status, payload, origin) {
   res.end(JSON.stringify(payload));
 }
 function validSymbol(value) {
-  return typeof value === 'string' && /^[A-Za-z0-9.^_=-]{1,48}$/.test(value);
+  return typeof value === 'string' && /^[A-Za-z0-9.^_=&-]{1,48}$/.test(value);
 }
 function rateLimit(ip) {
   const now = Date.now();
@@ -86,18 +86,51 @@ async function yahooSeries(symbol, interval, outputsize) {
     };
   });
 }
-async function binanceSeries(symbol, interval, outputsize) {
-  const iv = interval === '1wk' ? '1w' : interval === '1mo' ? '1M' : (BINANCE_INTERVALS.has(interval) ? interval : '5m');
-  return cached('binance:' + symbol + ':' + iv + ':' + outputsize, 5000, async () => {
-    const params = new URLSearchParams({ symbol: symbol.toUpperCase(), interval: iv, limit: String(Math.max(50, Math.min(500, outputsize))) });
-    const rows = await jsonFetch('https://api.binance.com/api/v3/klines?' + params);
-    if (!Array.isArray(rows)) throw new Error('Crypto feed returned an unexpected response.');
+function krakenPair(symbol) {
+  const normalized = String(symbol).toUpperCase().replace(/[-/]/g, '').replace(/USDT$/, 'USD');
+  const base = normalized.endsWith('USD') ? normalized.slice(0, -3) : normalized;
+  const aliases = { BTC: 'XBT', DOGE: 'XDG' };
+  return (aliases[base] || base) + 'USD';
+}
+async function krakenSeries(symbol, interval, outputsize) {
+  const minutes = KRAKEN_INTERVALS[interval] || 5;
+  const pair = krakenPair(symbol);
+  return cached('kraken:' + pair + ':' + minutes + ':' + outputsize, 15000, async () => {
+    const params = new URLSearchParams({ pair, interval: String(minutes) });
+    const data = await jsonFetch('https://api.kraken.com/0/public/OHLC?' + params);
+    if (Array.isArray(data.error) && data.error.length) throw new Error(data.error.join('; '));
+    const rows = Object.values(data.result || {}).find(Array.isArray);
+    if (!rows || !rows.length) throw new Error('Kraken returned no candles for ' + pair + '.');
+    const values = rows.map(x => ({
+      time: Number(x[0]), open: Number(x[1]), high: Number(x[2]), low: Number(x[3]),
+      close: Number(x[4]), volume: Number(x[6])
+    })).filter(x => [x.time,x.open,x.high,x.low,x.close].every(Number.isFinite));
     return {
-      meta: { symbol: symbol.toUpperCase(), currency: 'USDT', exchange: 'Binance', source: 'Binance public market data', delayed: false },
-      values: rows.map(x => ({ time: Math.floor(x[0] / 1000), datetime: new Date(x[0]).toISOString(), open: Number(x[1]), high: Number(x[2]), low: Number(x[3]), close: Number(x[4]), volume: Number(x[5]) })),
+      meta: { symbol: String(symbol).toUpperCase(), currency: 'USD', exchange: 'Kraken', source: 'Kraken public market data', delayed: false, intervalMinutes: minutes },
+      values: values.slice(-Math.max(50, Math.min(500, outputsize))).map(x => ({ ...x, datetime: new Date(x.time * 1000).toISOString() })),
       status: 'ok'
     };
   });
+}
+async function krakenQuote(symbol) {
+  const pair = krakenPair(symbol);
+  const data = await jsonFetch('https://api.kraken.com/0/public/Ticker?' + new URLSearchParams({ pair }));
+  if (Array.isArray(data.error) && data.error.length) throw new Error(data.error.join('; '));
+  const row = Object.values(data.result || {})[0];
+  if (!row) throw new Error('Kraken returned no quote for ' + pair + '.');
+  const price = Number(row.c?.[0]);
+  const open = Number(row.o);
+  return {
+    symbol: String(symbol).toUpperCase().replace(/USDT$/, 'USD'),
+    price,
+    change: open > 0 ? (price - open) / open * 100 : 0,
+    high: Number(row.h?.[1] || row.h?.[0]),
+    low: Number(row.l?.[1] || row.l?.[0]),
+    volume: Number(row.v?.[1] || row.v?.[0]),
+    source: 'Kraken public market data',
+    delayed: false,
+    currency: 'USD'
+  };
 }
 async function yahooSearch(q) {
   return cached('search:' + q.toLowerCase(), 3600000, async () => {
@@ -108,10 +141,7 @@ async function yahooSearch(q) {
   });
 }
 async function quote(symbol, market) {
-  if (market === 'crypto' || /^[A-Z0-9]{5,}USDT$/.test(symbol)) {
-    const data = await jsonFetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(symbol.toUpperCase()));
-    return { symbol: data.symbol, price: Number(data.lastPrice), change: Number(data.priceChangePercent), high: Number(data.highPrice), low: Number(data.lowPrice), volume: Number(data.volume), source: 'Binance public market data', delayed: false };
-  }
+  if (market === 'crypto' || /^[A-Z0-9]{5,}USDT$/.test(symbol) || /^[A-Z0-9]{3,}USD$/.test(symbol)) return krakenQuote(symbol);
   const s = symbol.includes('.') || symbol.startsWith('^') ? symbol : symbol.toUpperCase() + '.NS';
   const data = await jsonFetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '?range=1d&interval=5m');
   const m = data?.chart?.result?.[0]?.meta;
@@ -134,7 +164,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, corsOrigin);
   if (url.pathname === '/api/health') return send(res, 200, {
-    status: 'ok', providers: { india: 'Yahoo Finance public chart endpoint (delayed/unofficial)', crypto: 'Binance public market data (live REST)' },
+    status: 'ok', providers: { india: 'Yahoo Finance public chart endpoint (delayed/unofficial)', crypto: 'Kraken public spot market data (USD pairs)' },
     apiKeyRequired: false, timestamp: new Date().toISOString()
   }, corsOrigin);
   try {
@@ -150,7 +180,7 @@ const server = http.createServer(async (req, res) => {
       const outputsize = Math.min(500, Math.max(50, Number(url.searchParams.get('outputsize') || 300)));
       if (!validSymbol(symbol)) return send(res, 400, { error: 'Invalid symbol.' }, corsOrigin);
       if (!INTERVALS.has(interval)) return send(res, 400, { error: 'Unsupported interval.' }, corsOrigin);
-      data = market === 'crypto' ? await binanceSeries(symbol, interval, outputsize) : await yahooSeries(symbol, interval, outputsize);
+      data = market === 'crypto' ? await krakenSeries(symbol, interval, outputsize) : await yahooSeries(symbol, interval, outputsize);
     } else if (url.pathname === '/api/quote') {
       const symbol = (url.searchParams.get('symbol') || '').trim();
       const market = url.searchParams.get('market') || 'india';
