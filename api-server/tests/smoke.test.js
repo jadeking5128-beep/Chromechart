@@ -13,12 +13,7 @@ test.before(async () => {
     env: {
       ...process.env,
       PORT: String(port),
-      ALLOWED_ORIGINS: 'http://localhost:3000',
-      SUPABASE_URL: '',
-      SUPABASE_SERVICE_ROLE_KEY: '',
-      MARKET_DATA_PROVIDER: '',
-      MARKET_DATA_LICENSE_CONFIRMED: '',
-      ALLOW_UNOFFICIAL_MARKET_DATA: ''
+      ALLOWED_ORIGINS: 'http://localhost:3000'
     },
     stdio: 'ignore'
   });
@@ -37,68 +32,61 @@ test.after(() => {
   if (server && !server.killed) server.kill('SIGTERM');
 });
 
-test('health reports the global terminal and a gated price feed', async () => {
+test('health reports strict no-key public data mode', async () => {
   const response = await fetch(base + '/api/health');
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.product, 'ChromeChart Global Market Terminal');
-  assert.equal(body.priceFeedReady, false);
+  assert.equal(body.product, 'ChromeChart Public Data Mode');
+  assert.equal(body.authenticationRequired, false);
+  assert.equal(body.subscriptionsRequired, false);
+  assert.equal(body.equityMode, 'hosted_chart_widget_only');
 });
 
-test('market status never claims production readiness without a provider', async () => {
+test('market status exposes crypto and keeps equities display-only', async () => {
   const response = await fetch(base + '/api/market/status');
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.priceFeedReady, false);
-  assert.equal(body.licensedDisplayConfirmed, false);
+  assert.equal(body.status, 'public_data_mode');
+  assert.equal(body.crypto.available, true);
+  assert.equal(body.crypto.authenticationRequired, false);
+  assert.equal(body.equities.available, false);
+  assert.equal(body.equities.scannerAvailable, false);
 });
 
-test('global exchange and catalogue routes fail closed without database configuration', async () => {
-  for (const route of [
-    '/api/exchanges',
-    '/api/catalog/status',
-    '/api/indices?exchange=XNAS',
-    '/api/instruments?exchange=XNAS&type=EQUITY'
-  ]) {
-    const response = await fetch(base + route);
-    const body = await response.json();
-    assert.equal(response.status, 200, route);
-    assert.equal(body.configured, false, route);
-    assert.deepEqual(body.results || [], [], route);
-  }
+test('catalogue status confirms that no external database is required', async () => {
+  const response = await fetch(base + '/api/catalog/status');
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.configured, false);
+  assert.equal(body.catalogueAvailable, false);
 });
 
-test('global symbol search uses the authorized catalogue, not a public scraping fallback', async () => {
-  const response = await fetch(base + '/api/search?q=Apple');
+test('global symbol search returns no programmatic equity feed', async () => {
+  const response = await fetch(base + '/api/search?q=Apple&market=global');
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.configured, false);
   assert.deepEqual(body.quotes, []);
+  assert.match(body.note, /hosted chart symbol search/);
 });
 
-test('invalid exchange MICs are rejected', async () => {
-  const response = await fetch(base + '/api/instruments?exchange=NSE&type=EQUITY');
-  const body = await response.json();
-  assert.equal(response.status, 400);
-  assert.match(body.error, /four-character MIC/);
-});
-
-test('global price history is disabled until a licensed provider is integrated', async () => {
+test('equity candles are explicitly unavailable in no-key mode', async () => {
   const response = await fetch(base + '/api/series?symbol=AAPL&market=global&interval=1d');
   const body = await response.json();
   assert.equal(response.status, 503);
-  assert.match(body.error, /Licensed global market-data provider/);
+  assert.match(body.error, /strict no-key mode/);
 });
 
-test('global catalogue imports require the private bearer token', async () => {
-  for (const route of ['/api/admin/global-instruments/import', '/api/admin/global-indices/import']) {
-    const response = await fetch(base + route, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ instruments: [], indices: [] })
-    });
-    assert.equal(response.status, 401, route);
-  }
+test('equity quote endpoints are explicitly unavailable in no-key mode', async () => {
+  const response = await fetch(base + '/api/quote?symbol=AAPL&market=global');
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.match(body.error, /strict no-key mode/);
+});
+
+test('unsupported HTTP methods are rejected', async () => {
+  const response = await fetch(base + '/api/health', { method: 'POST' });
+  assert.equal(response.status, 405);
 });
 
 test('unknown routes return a structured 404', async () => {
@@ -106,4 +94,9 @@ test('unknown routes return a structured 404', async () => {
   const body = await response.json();
   assert.equal(response.status, 404);
   assert.equal(body.error, 'Unknown API route.');
+});
+
+test('CORS rejects unapproved frontend origins', async () => {
+  const response = await fetch(base + '/api/health', { headers: { Origin: 'https://not-approved.example' } });
+  assert.equal(response.status, 403);
 });
