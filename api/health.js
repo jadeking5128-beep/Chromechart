@@ -1,1 +1,1 @@
-module.exports=async(req,res)=>res.status(200).json({status:'ok',apiKeyRequired:false,providers:{india:'Yahoo Finance public chart endpoint; delayed/unofficial',crypto:'Binance public market data; live REST'},timestamp:new Date().toISOString()});
+module.exports=async(req,res)=>res.status(200).json({status:'ok',apiKeyRequired:false,providers:{india:'Yahoo Finance public chart endpoint; delayed/unofficial',crypto:'Kraken public market data; live REST candles'},timestamp:new Date().toISOString()});
