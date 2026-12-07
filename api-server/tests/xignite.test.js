@@ -76,3 +76,33 @@ test('chart bars normalize and sort into OHLCV candles', async () => {
     else process.env.XIGNITE_API_TOKEN = oldToken;
   }
 });
+
+test('delayed quote request uses the global delayed quote operation', async () => {
+  const oldFetch = global.fetch;
+  const oldToken = process.env.XIGNITE_API_TOKEN;
+  process.env.XIGNITE_API_TOKEN = 'unit-test-token';
+  let requestedUrl;
+  global.fetch = async url => {
+    requestedUrl = new URL(url);
+    return new Response(JSON.stringify({
+      Common: { Outcome: 'Success', Delay: 15 },
+      Date: '2026-12-07',
+      Time: '10:00:00',
+      UTCOffset: -5,
+      Last: 101.25,
+      PreviousClose: 100,
+      Security: { Symbol: 'MSFT', Currency: 'USD', Market: 'NASDAQ' }
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const result = await provider.getQuote('MSFT');
+    assert.equal(requestedUrl.pathname, '/v3/xGlobalQuotes/GetGlobalDelayedQuote');
+    assert.equal(result.price, 101.25);
+    assert.equal(result.delayed, true);
+    assert.equal(result.exchange, 'NASDAQ');
+  } finally {
+    global.fetch = oldFetch;
+    if (oldToken === undefined) delete process.env.XIGNITE_API_TOKEN;
+    else process.env.XIGNITE_API_TOKEN = oldToken;
+  }
+});
