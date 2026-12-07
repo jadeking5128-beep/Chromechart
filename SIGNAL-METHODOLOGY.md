@@ -5,7 +5,7 @@
 The production interface requests OHLCV data from the ChromeChart API hosted on Render.
 
 - Indian equities: Yahoo Finance public chart endpoint. Data may be delayed, rate-limited, incomplete, or unavailable. This is not an official NSE/BSE real-time feed.
-- Digital assets: Binance public market-data endpoints for supported USDT pairs.
+- Digital assets: Kraken public spot market-data endpoints for supported USD pairs. Public access does not itself establish commercial redistribution rights; confirm provider terms before launch.
 - No API key is required by the current implementation.
 
 The providers' public endpoints are not guaranteed service-level feeds and may change or restrict access. The app does not claim complete coverage of every listed security or licensed real-time exchange data.
@@ -44,7 +44,8 @@ These labels are descriptive classifications of historical price data. They are 
 
 ## Operational limitations
 
-- Public data endpoints can change, throttle requests, or return gaps.
+- Public data endpoints can change, throttle requests, or return gaps; commercial display rights for Kraken data have not been confirmed.
+- The crypto universe is limited to configured Kraken USD pairs.
 - The scanner covers the configured symbol universe, not every security on NSE/BSE.
 - Search results depend on the public symbol-search provider.
 - The Render free service can spin down when idle.
