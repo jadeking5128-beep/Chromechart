@@ -80,7 +80,7 @@ async function yahooSeries(symbol, interval, outputsize) {
       open: q.open?.[i], high: q.high?.[i], low: q.low?.[i], close: q.close?.[i], volume: q.volume?.[i] || 0
     })).filter(x => [x.open,x.high,x.low,x.close].every(Number.isFinite));
     return {
-      meta: { symbol: result.meta?.symbol || symbol, currency: result.meta?.currency, exchange: result.meta?.exchangeName, timezone: result.meta?.exchangeTimezoneName, regularMarketPrice: result.meta?.regularMarketPrice, previousClose: result.meta?.chartPreviousClose, source: 'Yahoo Finance chart endpoint', delayed: true },
+      meta: { symbol: result.meta?.symbol || symbol, currency: result.meta?.currency, exchange: result.meta?.exchangeName, timezone: result.meta?.exchangeTimezoneName, regularMarketPrice: result.meta?.regularMarketPrice, previousClose: result.meta?.chartPreviousClose, source: 'Yahoo Finance public chart endpoint (unofficial preview)', delayed: true, dataStatus: 'unverified' },
       values: rows.slice(-Math.max(50, Math.min(500, outputsize))).map(x => ({ ...x, datetime: new Date(x.time * 1000).toISOString() })),
       status: 'ok'
     };
@@ -136,19 +136,19 @@ async function yahooSearch(q) {
   return cached('search:' + q.toLowerCase(), 3600000, async () => {
     const data = await jsonFetch('https://query1.finance.yahoo.com/v1/finance/search?' + new URLSearchParams({ q, quotesCount: '15', newsCount: '0' }));
     return { quotes: (data.quotes || []).filter(x => ['EQUITY','ETF','INDEX','CRYPTOCURRENCY'].includes(x.quoteType)).map(x => ({
-      symbol: x.symbol, name: x.shortname || x.longname || x.symbol, exchange: x.exchange, type: x.quoteType, currency: x.currency
+      symbol: x.symbol, name: x.shortname || x.longname || x.symbol, exchange: x.exchange, type: x.quoteType, quoteType: x.quoteType, currency: x.currency, source: 'Yahoo Finance symbol search (unofficial reference-only)'
     })) };
   });
 }
 async function quote(symbol, market) {
   if (market === 'crypto' || /^[A-Z0-9]{5,}USDT$/.test(symbol) || /^[A-Z0-9]{3,}USD$/.test(symbol)) return krakenQuote(symbol);
-  const s = symbol.includes('.') || symbol.startsWith('^') ? symbol : symbol.toUpperCase() + '.NS';
+  const s = symbol.includes('.') || symbol.startsWith('^') ? symbol : symbol.toUpperCase();
   const data = await jsonFetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '?range=1d&interval=5m');
   const m = data?.chart?.result?.[0]?.meta;
-  if (!m) throw new Error('No quote returned. Try the NSE symbol with .NS.');
+  if (!m) throw new Error('No quote returned for this global symbol.');
   const price = Number(m.regularMarketPrice);
   const prev = Number(m.chartPreviousClose || m.previousClose || price);
-  return { symbol: m.symbol, price, change: prev ? (price - prev) / prev * 100 : 0, high: m.regularMarketDayHigh, low: m.regularMarketDayLow, source: 'Yahoo Finance chart endpoint', delayed: true, currency: m.currency };
+  return { symbol: m.symbol, price, change: prev ? (price - prev) / prev * 100 : 0, high: m.regularMarketDayHigh, low: m.regularMarketDayLow, source: 'Yahoo Finance public chart endpoint (unofficial preview)', delayed: true, dataStatus: 'unverified', currency: m.currency };
 }
 
 async function supabaseRest(path, options = {}) {
@@ -232,56 +232,102 @@ const server = http.createServer(async (req, res) => {
     } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
   }
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, corsOrigin);
+  if (url.pathname === '/api/market/status') {
+    let catalogueConnected = false;
+    try { catalogueConnected = await supabaseRest('market_exchanges?select=mic&active=eq.true&limit=1') !== null; } catch (_) {}
+    const provider = process.env.MARKET_DATA_PROVIDER || null;
+    const licenseConfirmed = process.env.MARKET_DATA_LICENSE_CONFIRMED === 'true';
+    return send(res, 200, {
+      status: provider && licenseConfirmed ? 'provider_configured_pending_adapter_validation' : 'provider_not_production_ready',
+      provider,
+      delayedData: true,
+      delayMinutes: Number(process.env.MARKET_DATA_DELAY_MINUTES || 15),
+      catalogueConnected,
+      licensedDisplayConfirmed: licenseConfirmed,
+      priceFeedReady: false,
+      note: 'No market-data provider adapter is production-enabled yet. Price endpoints remain gated until provider integration and licensing checks pass.'
+    }, corsOrigin);
+  }
+  if (url.pathname === '/api/exchanges') {
+    try {
+      const rows = await supabaseRest('market_exchanges?select=mic,name,country_code,region,timezone,currency,delayed_data_minutes&active=eq.true&order=region.asc,name.asc');
+      return send(res, 200, { results: rows || [], configured: rows !== null }, corsOrigin);
+    } catch (e) { return send(res, 503, { error: e.message }, corsOrigin); }
+  }
   if (url.pathname === '/api/catalog/status') {
     try {
-      const rows = await supabaseRest('market_instruments?select=id&active=eq.true&limit=1');
+      const rows = await supabaseRest('global_market_instruments?select=id&active=eq.true&limit=1');
       const connected = rows !== null;
       return send(res, 200, {
         configured: connected,
         catalogueAvailable: Array.isArray(rows) && rows.length > 0,
         status: connected ? 'connected' : 'not_configured',
-        source: connected ? 'Supabase market catalogue' : 'public symbol search fallback'
+        source: connected ? 'Supabase global market catalogue' : 'global catalogue not configured'
       }, corsOrigin);
     } catch (e) { return send(res, 503, { configured: true, status: 'error', error: e.message }, corsOrigin); }
   }
   if (url.pathname === '/api/indices') {
     try {
-      const exchange = (url.searchParams.get('exchange') || 'NSE').toUpperCase();
+      const exchange = (url.searchParams.get('exchange') || 'XNAS').toUpperCase();
       const q = (url.searchParams.get('q') || '').trim();
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 100)));
-      if (!['NSE','BSE'].includes(exchange)) return send(res,400,{error:'Exchange must be NSE or BSE.'},corsOrigin);
+      if (!/^[A-Z0-9]{4}$/.test(exchange)) return send(res, 400, { error: 'Exchange must be a four-character MIC.' }, corsOrigin);
       const filter = q ? '&or=(symbol.ilike.*' + encodeURIComponent(q) + '*,display_name.ilike.*' + encodeURIComponent(q) + '*)' : '';
-      const rows = await supabaseRest('market_indices?select=exchange,symbol,display_name,category,chart_symbol,source_as_of&exchange=eq.' + exchange + '&active=eq.true&order=display_name.asc&limit=' + limit + filter);
-      const results = rows || FALLBACK_INDICES.filter(x => x.exchange === exchange).filter(x => !q || (x.symbol+' '+x.display_name).toLowerCase().includes(q.toLowerCase()));
-      return send(res,200,{results,configured:!!rows,source:rows?'Supabase index catalogue':'curated index starter list'},corsOrigin);
-    } catch(e) { return send(res,502,{error:e.message},corsOrigin); }
+      const rows = await supabaseRest('global_market_indices?select=exchange_mic,symbol,display_name,category,currency,provider_symbol,source_as_of&exchange_mic=eq.' + exchange + '&active=eq.true&order=display_name.asc&limit=' + limit + filter);
+      return send(res, 200, { results: rows || [], configured: rows !== null, source: rows ? 'Supabase global index catalogue' : 'global catalogue not configured' }, corsOrigin);
+    } catch (e) { return send(res, 503, { error: e.message }, corsOrigin); }
   }
   if (url.pathname === '/api/instruments') {
-    const exchange = (url.searchParams.get('exchange') || 'NSE').toUpperCase();
+    const exchange = (url.searchParams.get('exchange') || 'XNAS').toUpperCase();
     const type = (url.searchParams.get('type') || 'EQUITY').toUpperCase();
     const q = (url.searchParams.get('q') || '').trim();
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)));
-    if (!['NSE','BSE'].includes(exchange)) return send(res,400,{error:'Exchange must be NSE or BSE.'},corsOrigin);
-    if (!['EQUITY','ETF','DEBT','REIT','INVIT','PREFERENCE','WARRANT','OTHER'].includes(type)) return send(res,400,{error:'Unsupported instrument type.'},corsOrigin);
+    if (!/^[A-Z0-9]{4}$/.test(exchange)) return send(res, 400, { error: 'Exchange must be a four-character MIC.' }, corsOrigin);
+    if (!['EQUITY','ETF','ADR','REIT','FUND','PREFERRED','WARRANT','OTHER'].includes(type)) return send(res, 400, { error: 'Unsupported asset class.' }, corsOrigin);
     try {
-      const filter = q ? '&or=(symbol.ilike.*' + encodeURIComponent(q) + '*,display_name.ilike.*' + encodeURIComponent(q) + '*,isin.ilike.*' + encodeURIComponent(q) + '*)' : '';
-      const rows = await supabaseRest('market_instruments?select=exchange,symbol,display_name,instrument_type,series,isin,scrip_code,chart_symbol,source_as_of&exchange=eq.' + exchange + '&instrument_type=eq.' + type + '&active=eq.true&order=symbol.asc&limit=' + limit + filter);
-      if (rows) return send(res,200,{results:rows,configured:true,source:'Supabase instrument master'},corsOrigin);
-      if (!q) return send(res,200,{results:[],configured:false,source:'Catalogue not configured'},corsOrigin);
-      const found = await yahooSearch(q);
-      const suffix = exchange === 'NSE' ? '.NS' : '.BO';
-      const results = (found.quotes || []).filter(x => x.symbol.endsWith(suffix) && (type === 'ETF' ? x.quoteType === 'ETF' : x.quoteType === 'EQUITY')).slice(0,limit).map(x=>({exchange,symbol:x.symbol.slice(0,-3),display_name:x.name,instrument_type:type,chart_symbol:x.symbol,source:'Yahoo Finance public symbol search'}));
-      return send(res,200,{results,configured:false,source:'Yahoo Finance public symbol search'},corsOrigin);
-    } catch(e) { return send(res,502,{error:e.message},corsOrigin); }
+      const filter = q ? '&or=(symbol.ilike.*' + encodeURIComponent(q) + '*,display_name.ilike.*' + encodeURIComponent(q) + '*)' : '';
+      const rows = await supabaseRest('global_market_instruments?select=id,exchange_mic,symbol,display_name,asset_class,currency,isin,provider_symbol,source_as_of&exchange_mic=eq.' + exchange + '&asset_class=eq.' + type + '&active=eq.true&order=symbol.asc&limit=' + limit + filter);
+      return send(res, 200, { results: rows || [], configured: rows !== null, source: rows ? 'Supabase global instrument master' : 'global catalogue not configured' }, corsOrigin);
+    } catch (e) { return send(res, 503, { error: e.message }, corsOrigin); }
+  }
+  if (req.method === 'POST' && url.pathname === '/api/admin/global-instruments/import') {
+    const token = process.env.MARKET_CATALOG_IMPORT_TOKEN;
+    if (!token || req.headers.authorization !== 'Bearer ' + token) return send(res, 401, { error: 'Unauthorized catalogue import.' }, corsOrigin);
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return send(res, 503, { error: 'Supabase global catalogue storage is not configured.' }, corsOrigin);
+    try {
+      const payload = await readJson(req);
+      const rows = Array.isArray(payload.instruments) ? payload.instruments : [];
+      if (!rows.length || rows.length > 5000) return send(res, 400, { error: 'Provide 1–5000 normalized instruments.' }, corsOrigin);
+      const normalized = rows.map(x => ({
+        exchange_mic: String(x.exchange_mic || '').trim().toUpperCase(),
+        symbol: String(x.symbol || '').trim().toUpperCase(),
+        display_name: String(x.display_name || '').trim(),
+        asset_class: String(x.asset_class || 'EQUITY').toUpperCase(),
+        currency: String(x.currency || '').trim().toUpperCase(),
+        isin: x.isin ? String(x.isin).trim().toUpperCase() : null,
+        provider_symbol: x.provider_symbol ? String(x.provider_symbol).trim() : null,
+        active: x.active !== false,
+        source: String(payload.source || 'authorized_reference_import').slice(0,100),
+        source_as_of: payload.source_as_of || null,
+        metadata: x.metadata && typeof x.metadata === 'object' ? x.metadata : {}
+      }));
+      if (normalized.some(x => !/^[A-Z0-9]{4}$/.test(x.exchange_mic) || !x.symbol || !x.display_name || !/^[A-Z]{3}$/.test(x.currency) || !['EQUITY','ETF','ADR','REIT','FUND','PREFERRED','WARRANT','OTHER'].includes(x.asset_class))) {
+        return send(res, 400, { error: 'Invalid MIC, symbol, display name, currency or asset class.' }, corsOrigin);
+      }
+      await supabaseRest('global_market_instruments?on_conflict=exchange_mic,symbol', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(normalized)
+      });
+      return send(res, 200, { status: 'ok', imported: normalized.length, source: payload.source || 'authorized_reference_import', source_as_of: payload.source_as_of || null }, corsOrigin);
+    } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
   }
   if (url.pathname === '/api/health') return send(res, 200, {
     status: 'ok',
-    providers: {
-      india: 'Yahoo Finance public chart endpoint (delayed; unofficial)',
-      crypto: 'Kraken public spot market data (USD pairs)'
-    },
-    catalogueApi: true,
-    apiKeyRequired: false,
+    product: 'ChromeChart Global Market Terminal',
+    providers: { equities: process.env.MARKET_DATA_PROVIDER || null, crypto: 'Kraken public spot REST (separate asset class)' },
+    globalCatalogueApi: true,
+    priceFeedReady: false,
     timestamp: new Date().toISOString()
   }, corsOrigin);
   try {
@@ -292,21 +338,25 @@ const server = http.createServer(async (req, res) => {
       data = await yahooSearch(q);
     } else if (url.pathname === '/api/series') {
       const symbol = (url.searchParams.get('symbol') || '').trim();
-      const market = url.searchParams.get('market') || 'india';
+      const market = url.searchParams.get('market') || 'global';
       const interval = url.searchParams.get('interval') || '5m';
       const outputsize = Math.min(500, Math.max(50, Number(url.searchParams.get('outputsize') || 300)));
       if (!validSymbol(symbol)) return send(res, 400, { error: 'Invalid symbol.' }, corsOrigin);
       if (!INTERVALS.has(interval)) return send(res, 400, { error: 'Unsupported interval.' }, corsOrigin);
+      if (market !== 'crypto' && process.env.ALLOW_UNOFFICIAL_MARKET_DATA !== 'true') { const e = new Error('Licensed global market-data provider is not connected. Chart pricing is disabled until its feed and display rights are verified.'); e.status = 503; throw e; }
       data = market === 'crypto' ? await krakenSeries(symbol, interval, outputsize) : await yahooSeries(symbol, interval, outputsize);
     } else if (url.pathname === '/api/quote') {
       const symbol = (url.searchParams.get('symbol') || '').trim();
-      const market = url.searchParams.get('market') || 'india';
+      const market = url.searchParams.get('market') || 'global';
       if (!validSymbol(symbol)) return send(res, 400, { error: 'Invalid symbol.' }, corsOrigin);
+      if (market !== 'crypto' && process.env.ALLOW_UNOFFICIAL_MARKET_DATA !== 'true') { const e = new Error('Licensed global market-data provider is not connected. Quote pricing is disabled until its feed and display rights are verified.'); e.status = 503; throw e; }
       data = await quote(symbol, market);
     } else if (url.pathname === '/api/quotes') {
       const symbols = (url.searchParams.get('symbols') || '').split(',').map(x => x.trim()).filter(Boolean);
       if (!symbols.length || symbols.length > 10 || symbols.some(x => !validSymbol(x))) return send(res, 400, { error: 'Provide 1–10 valid comma-separated symbols.' }, corsOrigin);
-      data = await Promise.all(symbols.map(async symbol => { try { return await quote(symbol, url.searchParams.get('market') || 'india'); } catch (e) { return { symbol, error: e.message }; } }));
+      const market = url.searchParams.get('market') || 'global';
+      if (market !== 'crypto' && process.env.ALLOW_UNOFFICIAL_MARKET_DATA !== 'true') { const e = new Error('Licensed global market-data provider is not connected.'); e.status = 503; throw e; }
+      data = await Promise.all(symbols.map(async symbol => { try { return await quote(symbol, market); } catch (e) { return { symbol, error: e.message }; } }));
     } else return send(res, 404, { error: 'Unknown API route.' }, corsOrigin);
     return send(res, 200, data, corsOrigin);
   } catch (err) {
