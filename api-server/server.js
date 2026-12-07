@@ -172,26 +172,6 @@ async function readJson(req, limit = 2_000_000) {
   }
   return JSON.parse(body || '{}');
 }
-const FALLBACK_INDICES = [
-  {exchange:'NSE',symbol:'NIFTY50',display_name:'NIFTY 50',category:'BROAD MARKET',chart_symbol:'^NSEI'},
-  {exchange:'NSE',symbol:'BANKNIFTY',display_name:'NIFTY BANK',category:'BANKING',chart_symbol:'^NSEBANK'},
-  {exchange:'NSE',symbol:'NIFTY100',display_name:'NIFTY 100',category:'BROAD MARKET',chart_symbol:'^CNX100'},
-  {exchange:'NSE',symbol:'NIFTY200',display_name:'NIFTY 200',category:'BROAD MARKET',chart_symbol:'^CNX200'},
-  {exchange:'NSE',symbol:'NIFTY500',display_name:'NIFTY 500',category:'BROAD MARKET',chart_symbol:'^CRSLDX'},
-  {exchange:'NSE',symbol:'FINNIFTY',display_name:'NIFTY FINANCIAL SERVICES',category:'FINANCIAL SERVICES',chart_symbol:'^CNXFINANCE'},
-  {exchange:'NSE',symbol:'NIFTYIT',display_name:'NIFTY IT',category:'INFORMATION TECHNOLOGY',chart_symbol:'^CNXIT'},
-  {exchange:'NSE',symbol:'NIFTYAUTO',display_name:'NIFTY AUTO',category:'AUTOMOBILE',chart_symbol:'^CNXAUTO'},
-  {exchange:'NSE',symbol:'NIFTYPHARMA',display_name:'NIFTY PHARMA',category:'PHARMACEUTICALS',chart_symbol:'^CNXPHARMA'},
-  {exchange:'NSE',symbol:'NIFTYFMCG',display_name:'NIFTY FMCG',category:'FMCG',chart_symbol:'^CNXFMCG'},
-  {exchange:'NSE',symbol:'NIFTYMETAL',display_name:'NIFTY METAL',category:'METALS',chart_symbol:'^CNXMETAL'},
-  {exchange:'BSE',symbol:'SENSEX',display_name:'S&P BSE SENSEX',category:'BROAD MARKET',chart_symbol:'^BSESN'},
-  {exchange:'BSE',symbol:'BSE100',display_name:'S&P BSE 100',category:'BROAD MARKET',chart_symbol:null},
-  {exchange:'BSE',symbol:'BSE200',display_name:'S&P BSE 200',category:'BROAD MARKET',chart_symbol:null},
-  {exchange:'BSE',symbol:'BSE500',display_name:'S&P BSE 500',category:'BROAD MARKET',chart_symbol:null},
-  {exchange:'BSE',symbol:'BSEMIDCAP',display_name:'S&P BSE MIDCAP',category:'MID CAP',chart_symbol:null},
-  {exchange:'BSE',symbol:'BSESMALLCAP',display_name:'S&P BSE SMALLCAP',category:'SMALL CAP',chart_symbol:null}
-];
-
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || '';
   if (origin && !ALLOWED_ORIGINS.has(origin)) return send(res, 403, { error: 'Origin not allowed.' }, 'null');
@@ -203,34 +183,6 @@ const server = http.createServer(async (req, res) => {
   const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
   if (!rateLimit(ip)) return send(res, 429, { error: 'Request limit reached. Wait a moment and retry.' }, corsOrigin);
   const url = new URL(req.url, 'http://localhost');
-  if (req.method === 'POST' && url.pathname === '/api/admin/instruments/import') {
-    const token = process.env.MARKET_CATALOG_IMPORT_TOKEN;
-    if (!token || req.headers.authorization !== 'Bearer ' + token) return send(res, 401, { error: 'Unauthorized catalogue import.' }, corsOrigin);
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return send(res, 503, { error: 'Supabase catalogue storage is not configured.' }, corsOrigin);
-    try {
-      const payload = await readJson(req);
-      const rows = Array.isArray(payload.instruments) ? payload.instruments : [];
-      if (!rows.length || rows.length > 5000) return send(res, 400, { error: 'Provide 1–5000 normalized instruments.' }, corsOrigin);
-      const normalized = rows.map(x => ({
-        exchange: String(x.exchange || '').toUpperCase(),
-        symbol: String(x.symbol || '').trim().toUpperCase(),
-        display_name: String(x.display_name || '').trim(),
-        instrument_type: String(x.instrument_type || 'EQUITY').toUpperCase(),
-        series: String(x.series || ''),
-        isin: x.isin ? String(x.isin).trim().toUpperCase() : null,
-        scrip_code: x.scrip_code ? String(x.scrip_code).trim() : null,
-        chart_symbol: x.chart_symbol ? String(x.chart_symbol).trim() : null,
-        currency: String(x.currency || 'INR').toUpperCase(),
-        active: x.active !== false,
-        source: String(payload.source || 'authorized_reference_import').slice(0,100),
-        source_as_of: payload.source_as_of || null,
-        metadata: x.metadata && typeof x.metadata === 'object' ? x.metadata : {}
-      }));
-      if (normalized.some(x => !['NSE','BSE'].includes(x.exchange) || !x.symbol || !x.display_name || !['EQUITY','ETF','INDEX','DEBT','REIT','INVIT','PREFERENCE','WARRANT','OTHER'].includes(x.instrument_type))) return send(res, 400, { error: 'Invalid exchange, symbol, display name or instrument type in import.' }, corsOrigin);
-      const result = await supabaseRest('market_instruments?on_conflict=exchange,symbol,series', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(normalized) });
-      return send(res, 200, { status: 'ok', imported: normalized.length, source: payload.source || 'authorized_reference_import', source_as_of: payload.source_as_of || null }, corsOrigin);
-    } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
-  }
   if (req.method === 'POST' && url.pathname === '/api/admin/global-instruments/import') {
     const token = process.env.MARKET_CATALOG_IMPORT_TOKEN;
     if (!token || req.headers.authorization !== 'Bearer ' + token) return send(res, 401, { error: 'Unauthorized catalogue import.' }, corsOrigin);
