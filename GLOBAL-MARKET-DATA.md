@@ -1,0 +1,44 @@
+# ChromeChart global market data contract
+
+## Product scope
+
+ChromeChart is a global market research terminal. The first catalogue foundation includes exchange metadata for North America, Europe, Asia-Pacific, South America and Africa. A seeded exchange row means the exchange is supported by the data model; it does **not** mean instrument coverage or a market-data feed is active.
+
+## Exchange identity
+
+Use ISO 10383 Market Identifier Codes (MICs) as canonical exchange identifiers. Never use a ticker alone as a global primary key. The canonical instrument identity is the internal UUID plus exchange MIC and symbol. Currency and exchange timezone come from the exchange/instrument reference data.
+
+## Database
+
+Migration `202612070002_global_market_foundation.sql` adds:
+
+- `market_exchanges`: exchange MIC, country, region, timezone, currency and intended delay.
+- `global_market_instruments`: equities, ETFs, ADRs, REITs and other instruments.
+- `global_market_indices`: index reference metadata.
+- `global_instrument_identifiers`: ISIN, CUSIP, SEDOL, FIGI and vendor identifiers.
+- `global_catalog_sync_runs`: auditable import history.
+
+The earlier NSE/BSE tables remain intact for rollback and historical reference. The global schema is separate and does not silently migrate or reinterpret legacy records.
+
+## Data policy
+
+The application must not describe a source as exchange-certified, real-time, delayed by a specific number of minutes, or licensed for redistribution unless the provider agreement and exchange permissions establish that fact. Delayed-data access does not automatically grant public display, caching or redistribution rights.
+
+Every quote and candle should include: provider, provider instrument ID, exchange MIC, currency, source timestamp, received timestamp, delay classification, adjustment status and quality status. Missing or stale data must be shown as unavailable rather than interpolated or fabricated.
+
+## Provider adapter contract
+
+The backend adapter must expose normalized methods:
+
+- `searchInstruments(query, filters)`
+- `getInstrument(instrumentId)`
+- `getQuote(instrumentId)`
+- `getCandles(instrumentId, interval, from, to)`
+- `getIndices(exchangeMic)`
+- `getMarketStatus(exchangeMic, at)`
+
+Adapters must implement bounded timeouts, retry only transient errors, respect provider rate limits, and preserve upstream source timestamps. Cache keys must include provider, instrument identity, interval and adjustment mode. Do not fall back between providers within a single time series unless the source transition is explicit in the response.
+
+## Release gates
+
+A provider is not production-enabled until commercial display and redistribution permissions are documented, the exchange coverage list is verified, timestamps and delays are measured, historical continuity is tested, and outage/rate-limit behavior is covered by automated tests. Do not use unofficial scraping endpoints as the production feed.
