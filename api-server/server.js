@@ -231,6 +231,38 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { status: 'ok', imported: normalized.length, source: payload.source || 'authorized_reference_import', source_as_of: payload.source_as_of || null }, corsOrigin);
     } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
   }
+  if (req.method === 'POST' && url.pathname === '/api/admin/global-instruments/import') {
+    const token = process.env.MARKET_CATALOG_IMPORT_TOKEN;
+    if (!token || req.headers.authorization !== 'Bearer ' + token) return send(res, 401, { error: 'Unauthorized catalogue import.' }, corsOrigin);
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return send(res, 503, { error: 'Supabase global catalogue storage is not configured.' }, corsOrigin);
+    try {
+      const payload = await readJson(req);
+      const rows = Array.isArray(payload.instruments) ? payload.instruments : [];
+      if (!rows.length || rows.length > 5000) return send(res, 400, { error: 'Provide 1–5000 normalized instruments.' }, corsOrigin);
+      const normalized = rows.map(x => ({
+        exchange_mic: String(x.exchange_mic || '').trim().toUpperCase(),
+        symbol: String(x.symbol || '').trim().toUpperCase(),
+        display_name: String(x.display_name || '').trim(),
+        asset_class: String(x.asset_class || 'EQUITY').toUpperCase(),
+        currency: String(x.currency || '').trim().toUpperCase(),
+        isin: x.isin ? String(x.isin).trim().toUpperCase() : null,
+        provider_symbol: x.provider_symbol ? String(x.provider_symbol).trim() : null,
+        active: x.active !== false,
+        source: String(payload.source || 'authorized_reference_import').slice(0,100),
+        source_as_of: payload.source_as_of || null,
+        metadata: x.metadata && typeof x.metadata === 'object' ? x.metadata : {}
+      }));
+      if (normalized.some(x => !/^[A-Z0-9]{4}$/.test(x.exchange_mic) || !x.symbol || !x.display_name || !/^[A-Z]{3}$/.test(x.currency) || !['EQUITY','ETF','ADR','REIT','FUND','PREFERRED','WARRANT','OTHER'].includes(x.asset_class))) {
+        return send(res, 400, { error: 'Invalid MIC, symbol, display name, currency or asset class.' }, corsOrigin);
+      }
+      await supabaseRest('global_market_instruments?on_conflict=exchange_mic,symbol', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(normalized)
+      });
+      return send(res, 200, { status: 'ok', imported: normalized.length, source: payload.source || 'authorized_reference_import', source_as_of: payload.source_as_of || null }, corsOrigin);
+    } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
+  }
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, corsOrigin);
   if (url.pathname === '/api/market/status') {
     let catalogueConnected = false;
@@ -289,38 +321,6 @@ const server = http.createServer(async (req, res) => {
       const rows = await supabaseRest('global_market_instruments?select=id,exchange_mic,symbol,display_name,asset_class,currency,isin,provider_symbol,source_as_of&exchange_mic=eq.' + exchange + '&asset_class=eq.' + type + '&active=eq.true&order=symbol.asc&limit=' + limit + filter);
       return send(res, 200, { results: rows || [], configured: rows !== null, source: rows ? 'Supabase global instrument master' : 'global catalogue not configured' }, corsOrigin);
     } catch (e) { return send(res, 503, { error: e.message }, corsOrigin); }
-  }
-  if (req.method === 'POST' && url.pathname === '/api/admin/global-instruments/import') {
-    const token = process.env.MARKET_CATALOG_IMPORT_TOKEN;
-    if (!token || req.headers.authorization !== 'Bearer ' + token) return send(res, 401, { error: 'Unauthorized catalogue import.' }, corsOrigin);
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return send(res, 503, { error: 'Supabase global catalogue storage is not configured.' }, corsOrigin);
-    try {
-      const payload = await readJson(req);
-      const rows = Array.isArray(payload.instruments) ? payload.instruments : [];
-      if (!rows.length || rows.length > 5000) return send(res, 400, { error: 'Provide 1–5000 normalized instruments.' }, corsOrigin);
-      const normalized = rows.map(x => ({
-        exchange_mic: String(x.exchange_mic || '').trim().toUpperCase(),
-        symbol: String(x.symbol || '').trim().toUpperCase(),
-        display_name: String(x.display_name || '').trim(),
-        asset_class: String(x.asset_class || 'EQUITY').toUpperCase(),
-        currency: String(x.currency || '').trim().toUpperCase(),
-        isin: x.isin ? String(x.isin).trim().toUpperCase() : null,
-        provider_symbol: x.provider_symbol ? String(x.provider_symbol).trim() : null,
-        active: x.active !== false,
-        source: String(payload.source || 'authorized_reference_import').slice(0,100),
-        source_as_of: payload.source_as_of || null,
-        metadata: x.metadata && typeof x.metadata === 'object' ? x.metadata : {}
-      }));
-      if (normalized.some(x => !/^[A-Z0-9]{4}$/.test(x.exchange_mic) || !x.symbol || !x.display_name || !/^[A-Z]{3}$/.test(x.currency) || !['EQUITY','ETF','ADR','REIT','FUND','PREFERRED','WARRANT','OTHER'].includes(x.asset_class))) {
-        return send(res, 400, { error: 'Invalid MIC, symbol, display name, currency or asset class.' }, corsOrigin);
-      }
-      await supabaseRest('global_market_instruments?on_conflict=exchange_mic,symbol', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify(normalized)
-      });
-      return send(res, 200, { status: 'ok', imported: normalized.length, source: payload.source || 'authorized_reference_import', source_as_of: payload.source_as_of || null }, corsOrigin);
-    } catch (error) { return send(res, 400, { error: String(error.message || error).slice(0,220) }, corsOrigin); }
   }
   if (url.pathname === '/api/health') return send(res, 200, {
     status: 'ok',
