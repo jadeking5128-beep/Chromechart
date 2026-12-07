@@ -299,16 +299,21 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, corsOrigin);
   if (url.pathname === '/api/market/status') {
-    let catalogueConnected = false;
-    try { catalogueConnected = await supabaseRest('market_exchanges?select=mic&active=eq.true&limit=1') !== null; } catch (_) {}
+    let catalogueConnected = false, mappingAvailable = false;
+    try {
+      catalogueConnected = await supabaseRest('market_exchanges?select=mic&active=eq.true&limit=1') !== null;
+      const mappings = await supabaseRest('global_market_instruments?select=id&active=eq.true&provider_symbol=not.is.null&limit=1');
+      mappingAvailable = Array.isArray(mappings) && mappings.length > 0;
+    } catch (_) {}
     const licenseConfirmed = process.env.MARKET_DATA_LICENSE_CONFIRMED === 'true';
-    const providerReady = xignite.configured() && catalogueConnected;
+    const providerReady = xignite.configured() && catalogueConnected && mappingAvailable;
     return send(res, 200, {
       status: providerReady ? 'delayed_provider_ready' : 'provider_not_production_ready',
       provider: process.env.MARKET_DATA_PROVIDER || null,
       delayedData: true,
       delayClassification: 'provider-reported; exchange entitlements may differ',
       catalogueConnected,
+      mappingAvailable,
       licensedDisplayConfirmed: licenseConfirmed,
       priceFeedReady: providerReady,
       note: providerReady ? 'Delayed provider adapter and catalogue are configured. Per-instrument entitlement and freshness are still checked on each response.' : 'Connect the licensed Xignite global delayed-data feed, confirm display rights, and import verified provider mappings.'
@@ -361,7 +366,8 @@ const server = http.createServer(async (req, res) => {
     product: 'ChromeChart Global Market Terminal',
     providers: { equities: xignite.configured() ? 'Xignite Global Delayed Quotes' : null, crypto: 'Kraken public spot REST (separate asset class)' },
     globalCatalogueApi: true,
-    priceFeedReady: xignite.configured(),
+    providerConfigured: xignite.configured(),
+    priceFeedReady: false,
     timestamp: new Date().toISOString()
   }, corsOrigin);
   try {
