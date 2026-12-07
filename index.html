@@ -55,7 +55,7 @@ header{height:66px;position:sticky;top:0;z-index:20;display:flex;align-items:cen
       <section class="panel side-panel"><div class="side-title"><h3>Technical context</h3><span>CALCULATED</span></div><div class="indicator-grid"><div class="indicator"><small>RSI · 14</small><strong id="rsiValue">—</strong></div><div class="indicator"><small>EMA · 20</small><strong id="emaValue">—</strong></div><div class="indicator"><small>DAY HIGH</small><strong id="dayHigh">—</strong></div><div class="indicator"><small>DAY LOW</small><strong id="dayLow">—</strong></div></div><p class="muted" style="font-size:9px;line-height:1.5;margin:11px 0 0">Indicators describe historical price behaviour; they are not predictive guarantees.</p></section>
     </aside>
   </div>
-  <section class="panel scanner"><div class="scanner-head"><div><h3>Market structure watch</h3><p>Rule-based snapshot for a starter watchlist. Select a row to inspect its chart.</p></div><button id="scanBtn">RUN WATCHLIST SCAN</button></div><div class="table-wrap"><table><thead><tr><th>SYMBOL</th><th>LAST</th><th>CHANGE</th><th>RSI 14</th><th>EMA 20</th><th>STRUCTURE</th></tr></thead><tbody id="scanBody"><tr><td colspan="6" class="muted">Run the watchlist scan to calculate results from available candles.</td></tr></tbody></table></div><div class="notice"><b>DATA LIMIT:</b> Indian equity prices are sourced through a public Yahoo Finance chart endpoint and may be delayed, incomplete or unavailable. It is not an official NSE/BSE feed. Crypto uses public Binance market data. No API key is required for these public endpoints. Scanner coverage is limited to the listed watchlist plus symbol search; it is not yet a verified scan of every NSE F&amp;O stock.</div></section>
+  <section class="panel scanner"><div class="scanner-head"><div><h3>Market structure watch</h3><p>Rule-based snapshot for a starter watchlist. Select a row to inspect its chart.</p></div><button id="scanBtn">RUN WATCHLIST SCAN</button></div><div class="table-wrap"><table><thead><tr><th>SYMBOL</th><th>LAST</th><th>CHANGE</th><th>RSI 14</th><th>EMA 20</th><th>STRUCTURE</th></tr></thead><tbody id="scanBody"><tr><td colspan="6" class="muted">Run the watchlist scan to calculate results from available candles.</td></tr></tbody></table></div><div class="notice"><b>DATA LIMIT:</b> Indian equity prices are sourced through a public Yahoo Finance chart endpoint and may be delayed, incomplete or unavailable. It is not an official NSE/BSE feed. Crypto uses public Kraken market data. No API key is required for these public endpoints. Scanner coverage is limited to the listed watchlist plus symbol search; it is not yet a verified scan of every NSE F&amp;O stock.</div></section>
   <footer><span>CHROMECHART © 2026</span><span>TRADINGVIEW LIGHTWEIGHT CHARTS · APACHE 2.0</span><span>NO ORDER EXECUTION</span></footer>
 </div>
 <script>
@@ -104,7 +104,7 @@ async function loadChart(){
   chart.timeScale().fitContent();
   $('chartCount').textContent=chartData.length+' candles';
   $('chartSource').textContent=data.meta.source+(data.meta.delayed?' · DELAYED / UNOFFICIAL':' · PUBLIC REST FEED');
-  $('mSource').textContent=market==='crypto'?'Binance':'Yahoo Finance';
+  $('mSource').textContent=market==='crypto'?'Kraken':'Yahoo Finance';
   $('mDelay').textContent=data.meta.delayed?'Delayed / not exchange-certified':'Public feed · refreshes on request';
   $('apiStatus').textContent='DATA API CONNECTED';$('apiDot').className='dot ok';
   $('rsiValue').textContent=fmt(rsi(closes));$('emaValue').textContent=priceFmt(emaValues.at(-1));
@@ -119,7 +119,7 @@ async function loadChart(){
   $('mUpdated').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
   $('mSession').textContent='Device local time';
   $('mSymbol').textContent=symbol.replace('.NS','').replace('USDT','');
-  $('mExchange').textContent=market==='india'?'NSE · India':'Binance · Crypto';
+  $('mExchange').textContent=market==='india'?'NSE · India':'Kraken · Crypto';
   $('chartSub').textContent=symbol+' · '+(market==='india'?'INDIA':'BINANCE');
   $('chartName').textContent=(lists[market].find(x=>x[0]===symbol)?.[1]||symbol);
   $('symbolIcon').textContent=(symbol[0]||'C');
