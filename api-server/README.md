@@ -3,31 +3,44 @@
 The production frontend uses this Node.js API service hosted on Render:
 
 - Production API: https://chromechart-api.onrender.com
-- Health: GET /api/health
-- Search: GET /api/search?q=...
-- Quote: GET /api/quote?symbol=RELIANCE.NS&market=india
-- Batch quotes: GET /api/quotes?symbols=RELIANCE.NS,TCS.NS&market=india (1–10 symbols)
-- OHLCV: GET /api/series?symbol=RELIANCE.NS&market=india&interval=1d&outputsize=300
+- Health: `GET /api/health`
+- Market-data readiness: `GET /api/market/status`
+- Search: `GET /api/search?q=...`
+- Quote: `GET /api/quote?symbol=BTCUSD&market=crypto`
+- Batch quotes: `GET /api/quotes?symbols=BTCUSD,ETHUSD&market=crypto`
+- OHLCV: `GET /api/series?symbol=BTCUSD&market=crypto&interval=1d&outputsize=300`
+- Global equity OHLCV: `GET /api/series?symbol=AAPL&exchange=XNAS&market=global&interval=1d` (licensed provider and verified mapping required)
 
 ## Data providers
 
-- Indian equities: Yahoo Finance's public chart endpoint. This is unofficial, may be delayed, throttled, incomplete, or unavailable, and is not a licensed NSE/BSE real-time feed.
-- Digital assets: Kraken public spot market-data REST endpoints, quoted in USD for configured pairs. Public endpoints do not require an API key; provider availability and reuse terms still apply.
+- Digital assets: Kraken public spot OHLC and ticker REST endpoints, quoted in USD for configured pairs. Public endpoints do not require an API key. Data availability, rate limits and reuse rights still apply.
+- Global equities: Xignite/QUODD adapter for provider-authorized delayed quotes and chart bars. The adapter is disabled unless `MARKET_DATA_PROVIDER=xignite`, `XIGNITE_API_TOKEN` is present, and `MARKET_DATA_LICENSE_CONFIRMED=true`. A valid token alone does not establish exchange coverage or public display rights.
+- TradingView Advanced Chart is used only by the frontend as a hosted display widget when the licensed programmatic path is not ready. It is not a backend feed and must not be scraped or used for scanner calculations.
+- Yahoo Finance fallback and TradingView scraping are not part of the production data path.
 
-No API key is required by the current implementation. Do not add secrets to browser code or commit credentials to this repository. Kraken's public API access does not itself establish commercial display or redistribution permission; obtain written confirmation before a public commercial launch.
+## Configuration
+
+Set server-side Render environment variables only after the corresponding provider agreement is in place:
+
+- `MARKET_DATA_PROVIDER=xignite`
+- `XIGNITE_API_TOKEN`
+- `MARKET_DATA_LICENSE_CONFIRMED=true` only after written permission for the intended public display, caching and redistribution.
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `MARKET_CATALOG_IMPORT_TOKEN`
+
+Never expose service-role keys, provider tokens or import tokens in browser code or commit them to Git.
 
 ## Operations and limits
-
-The service is a Node.js HTTP API. Render configuration:
 
 - Build: `npm --prefix api-server install --omit=dev`
 - Start: `npm --prefix api-server start`
 - Node.js: 20 or later
 - Port: Render's `PORT` environment variable
-- CORS: `ALLOWED_ORIGINS` is an optional comma-separated allowlist. The default includes the ChromeChart production origin.
-- Cache: short-lived in-memory response caching
-- Throttle: basic per-client request limiting
-- Timeouts: upstream data requests are bounded
+- CORS: `ALLOWED_ORIGINS` is an optional comma-separated allowlist.
+- Cache: short-lived in-memory response caching.
+- Throttle: basic per-client request limiting.
+- Upstream requests use bounded timeouts.
 
 The free Render service may spin down while idle; the first request after inactivity can take longer.
 
