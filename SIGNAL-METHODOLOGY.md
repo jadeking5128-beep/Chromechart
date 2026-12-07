@@ -6,28 +6,39 @@ The production interface requests OHLCV data from the ChromeChart API hosted on 
 
 - Indian equities: Yahoo Finance public chart endpoint. Data may be delayed, rate-limited, incomplete, or unavailable. This is not an official NSE/BSE real-time feed.
 - Digital assets: Binance public market-data endpoints for supported USDT pairs.
-- No API key is required by the current public-endpoint implementation.
+- No API key is required by the current implementation.
 
 The providers' public endpoints are not guaranteed service-level feeds and may change or restrict access. The app does not claim complete coverage of every listed security or licensed real-time exchange data.
 
-## Indicators currently displayed
+## Indicators and chart references
 
 - Candlesticks and volume: provider OHLCV records.
-- EMA 20: exponential moving average of closing prices.
+- EMA 20: exponential moving average of closing prices, overlaid on the chart.
 - RSI 14: Wilder-style relative-strength calculation.
-- Day/window high and low: derived from the candles loaded for the selected interval.
+- Scanner EMA 20 and EMA 50: trend alignment checks.
+- MACD histogram: EMA(12) minus EMA(26), compared with its EMA(9) signal line.
+- Relative volume: the evaluated candle's volume divided by the average volume of the preceding 20 completed candles.
 - Swing references: simple five-bar local pivot checks over the recent chart window.
 - Order-block candidates: heuristic candle/displacement conditions, not verified institutional order flow.
 
 ## Scanner classification
 
-The current scanner uses a deliberately simple three-state heuristic:
+The scanner uses the second-to-last returned daily candle as its evaluated candle, excluding the newest candle because it may still be forming. At least 60 completed candles are required.
 
-- Bullish bias: at least 25 closes are available, the latest close is above EMA 20, and RSI 14 is at least 55.
-- Bearish bias: at least 25 closes are available, the latest close is below EMA 20, and RSI 14 is at most 45.
-- Mixed: all other cases.
+Five conditions are checked for each direction.
 
-The displayed percentage change is calculated from the last two returned closes. The scanner's latest candle may still be forming, depending on the instrument and interval.
+Bullish conditions:
+1. Evaluated close > EMA 20 > EMA 50.
+2. RSI 14 is between 52 and 68.
+3. MACD histogram is above zero.
+4. Relative volume is at least 1.05.
+5. Evaluated close is above the preceding close.
+
+Bearish conditions use the inverse trend alignment, RSI between 32 and 48, negative MACD histogram, the same relative-volume threshold, and a close below the preceding close.
+
+A direction is labelled BULLISH or BEARISH only when at least four of its five conditions pass and its score exceeds the opposite direction. Otherwise the result is MIXED. The displayed checks value is the larger condition count out of five.
+
+The table's last price and percentage change are based on the evaluated completed candle, not the newest potentially forming candle. The chart itself continues to display all provider-returned candles.
 
 These labels are descriptive classifications of historical price data. They are not probabilities, confidence scores, forecasts, recommendations, or evidence of a profitable strategy. No level of accuracy or reliability is guaranteed.
 
