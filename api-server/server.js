@@ -187,24 +187,35 @@ async function resolveGlobalInstrument(symbol, exchangeMic) {
 }
 async function globalSearch(query) {
   const q = encodeURIComponent(query);
-  const rows = await supabaseRest(
-    'global_market_instruments?select=exchange_mic,symbol,display_name,asset_class,currency&active=eq.true&or=(symbol.ilike.*' +
-    q + '*,display_name.ilike.*' + q + '*)&order=display_name.asc&limit=25'
-  );
-  if (rows === null) return { quotes: [], configured: false, source: 'global catalogue not connected' };
-  return {
-    quotes: rows.map(row => ({
-      symbol: row.symbol,
-      name: row.display_name,
-      exchange: row.exchange_mic,
-      exchange_mic: row.exchange_mic,
-      type: row.asset_class,
-      quoteType: row.asset_class === 'ETF' ? 'ETF' : 'EQUITY',
-      currency: row.currency,
-      source: 'authorized global instrument catalogue'
-    })),
-    configured: true,
+  const [instruments, indices] = await Promise.all([
+    supabaseRest('global_market_instruments?select=exchange_mic,symbol,display_name,asset_class,currency&active=eq.true&or=(symbol.ilike.*' + q + '*,display_name.ilike.*' + q + '*)&order=display_name.asc&limit=25'),
+    supabaseRest('global_market_indices?select=exchange_mic,symbol,display_name,category,currency&active=eq.true&or=(symbol.ilike.*' + q + '*,display_name.ilike.*' + q + '*)&order=display_name.asc&limit=10')
+  ]);
+  if (instruments === null || indices === null) return { quotes: [], configured: false, source: 'global catalogue not connected' };
+  const equityResults = instruments.map(row => ({
+    symbol: row.symbol,
+    name: row.display_name,
+    exchange: row.exchange_mic,
+    exchange_mic: row.exchange_mic,
+    type: row.asset_class,
+    quoteType: row.asset_class === 'ETF' ? 'ETF' : 'EQUITY',
+    currency: row.currency,
     source: 'authorized global instrument catalogue'
+  }));
+  const indexResults = indices.map(row => ({
+    symbol: row.symbol,
+    name: row.display_name,
+    exchange: row.exchange_mic,
+    exchange_mic: row.exchange_mic,
+    type: 'INDEX',
+    quoteType: 'INDEX',
+    currency: row.currency,
+    source: 'authorized global index catalogue'
+  }));
+  return {
+    quotes: [...equityResults, ...indexResults].slice(0, 25),
+    configured: true,
+    source: 'authorized global reference catalogue'
   };
 }
 async function readJson(req, limit = 2_000_000) {
