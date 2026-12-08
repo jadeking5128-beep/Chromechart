@@ -61,3 +61,31 @@ test('Kraken interval mapping exposes exact supported source intervals only', ()
     assert.equal(kraken.INTERVALS[unsupported], undefined, unsupported + ' must not silently map to another interval');
   }
 });
+
+test('Kraken ticker quote does not claim source freshness when no source timestamp exists', () => {
+  const quote = kraken.normalizeQuote({
+    c: ['123.45'],
+    o: '120',
+    h: ['124', '125'],
+    l: ['118', '117'],
+    v: ['100', '200']
+  }, { symbol: 'BTCUSD' }, '2026-12-08T07:00:00.000Z');
+
+  assert.equal(quote.price, 123.45);
+  assert.equal(quote.change, 2.875);
+  assert.equal(quote.high, 125);
+  assert.equal(quote.low, 117);
+  assert.equal(quote.volume, 200);
+  assert.equal(quote.sourceTimestamp, null);
+  assert.equal(quote.receivedAt, '2026-12-08T07:00:00.000Z');
+  assert.equal(quote.freshness, 'unverified');
+  assert.equal(quote.delayed, null);
+  assert.match(quote.timestampMeaning, /does not provide a source timestamp/);
+});
+
+test('Kraken ticker quote rejects a missing or non-positive last price', () => {
+  assert.throws(
+    () => kraken.normalizeQuote({ c: ['0'], o: '100' }, { symbol: 'BTCUSD' }, '2026-12-08T07:00:00.000Z'),
+    error => error.status === 502
+  );
+});
