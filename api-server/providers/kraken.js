@@ -2,9 +2,8 @@
 
 const BASE = 'https://api.kraken.com/0/public';
 const INTERVALS = Object.freeze({
-  '1m': 1, '2m': 5, '5m': 5, '15m': 15, '30m': 30,
-  '60m': 60, '90m': 60, '1h': 60, '1d': 1440, '5d': 1440,
-  '1wk': 10080, '1mo': 21600, '3mo': 21600
+  '1m': 1, '5m': 5, '15m': 15, '30m': 30,
+  '1h': 60, '4h': 240, '1d': 1440, '1wk': 10080, '15d': 21600
 });
 const cache = new Map();
 let pairCataloguePromise = null;
