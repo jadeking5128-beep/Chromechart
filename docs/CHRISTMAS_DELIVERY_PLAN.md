@@ -94,8 +94,12 @@ Every handoff records: date/session; task; files changed; commit SHA; exact comm
 - Created this canonical plan in commit `f25f0c7b7f889de640175d0d66edaccdbe763707`.
 - CI run #69 for the plan commit passed: https://github.com/jadeking5128-beep/Chromechart/actions/runs/47974883363
 - Vercel latest production deployment for the plan commit is READY; Render API service is configured for main/auto-deploy and its last live deployment is `429e7c6c`.
-- No GitHub issues returned. No application source code changed. No local tests were executed in this audit. No direct production HTTP/browser smoke test completed.
-- **Next exact action — noon:** fix/test the Kraken interval contract and quote freshness semantics; add deterministic tests for upstream timeout, 429 and malformed payload paths. Preserve the no-key policy.
+- No GitHub issues returned.
+- Fixed the Kraken interval contract: removed aliases that silently mapped to different candle periods (2m, 90m, 5d, 1mo, 3mo) and retained exact source-supported periods used by the UI/API. Added a deterministic exact-map assertion and unsupported-alias regression cases.
+- Commits: `c38476e720bfd794dba8b9d41cad9f2212ef9138` (provider fix) and `a8bb09c56e6be356faec227673749fb952ea6597` (tests).
+- GitHub Actions run #71 passed after the provider change; run #72 passed after the regression test update: https://github.com/jadeking5128-beep/Chromechart/actions/runs/47975096637
+- No local test execution. Render API still reports its previous live deployment on `429e7c6c`; deployment of the new provider commit is not yet verified. Vercel and Render runtime HTTP/browser smoke remains outstanding.
+- **Next exact action — noon:** validate quote freshness semantics (source timestamp is currently null while `delayed` is false) and add deterministic tests for upstream timeout, 429, malformed payload and pair-catalogue failure. Preserve the no-key policy.
 - **Next exact action — evening:** run a real browser smoke against the Vercel production frontend and Render API; validate CORS, health, pair search, chart load, scanner and error states; add browser E2E coverage only if the existing environment supports it without a risky framework migration.
 
 ## 8. Status vocabulary
