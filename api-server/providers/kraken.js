@@ -21,10 +21,20 @@ function cacheGet(key, ttl, loader) {
 async function fetchJson(path, params = {}) {
   const url = new URL(BASE + '/' + path);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
-  const response = await fetch(url, {
-    headers: { Accept: 'application/json', 'User-Agent': 'ChromeChart/1.0 public-market-data' },
-    signal: AbortSignal.timeout(12000)
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'ChromeChart/1.0 public-market-data' },
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch (cause) {
+    const error = new Error(cause?.name === 'TimeoutError' || cause?.name === 'AbortError'
+      ? 'Kraken public data request timed out.'
+      : 'Kraken public data request failed.');
+    error.status = cause?.name === 'TimeoutError' || cause?.name === 'AbortError' ? 504 : 502;
+    error.cause = cause;
+    throw error;
+  }
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error('Kraken public data returned HTTP ' + response.status + '.');
@@ -151,37 +161,42 @@ async function getSeries(symbol, interval = '1d', outputsize = 300) {
   });
 }
 
+function normalizeQuote(row, pair, receivedAt = new Date().toISOString()) {
+  if (!row) {
+    const error = new Error('Kraken returned no ticker for ' + pair.symbol + '.');
+    error.status = 502;
+    throw error;
+  }
+  const price = numeric(row.c?.[0]);
+  const open = numeric(row.o);
+  if (!(price > 0)) {
+    const error = new Error('Kraken returned an invalid last price.');
+    error.status = 502;
+    throw error;
+  }
+  return {
+    symbol: pair.symbol,
+    price,
+    change: open > 0 ? (price - open) / open * 100 : null,
+    high: numeric(row.h?.[1] || row.h?.[0]),
+    low: numeric(row.l?.[1] || row.l?.[0]),
+    volume: numeric(row.v?.[1] || row.v?.[0]),
+    currency: 'USD',
+    exchange: 'Kraken',
+    source: 'Kraken public spot REST',
+    sourceTimestamp: null,
+    receivedAt,
+    freshness: 'unverified',
+    timestampMeaning: 'Kraken Ticker does not provide a source timestamp; receivedAt is local retrieval time only.',
+    delayed: null
+  };
+}
+
 async function getQuote(symbol) {
   const pair = await resolvePair(symbol);
   return cacheGet('ticker:' + pair.apiSymbol, 5000, async () => {
     const result = await fetchJson('Ticker', { pair: pair.apiSymbol });
-    const row = Object.values(result)[0];
-    if (!row) {
-      const error = new Error('Kraken returned no ticker for ' + pair.symbol + '.');
-      error.status = 502;
-      throw error;
-    }
-    const price = numeric(row.c?.[0]);
-    const open = numeric(row.o);
-    if (!(price > 0)) {
-      const error = new Error('Kraken returned an invalid last price.');
-      error.status = 502;
-      throw error;
-    }
-    return {
-      symbol: pair.symbol,
-      price,
-      change: open > 0 ? (price - open) / open * 100 : null,
-      high: numeric(row.h?.[1] || row.h?.[0]),
-      low: numeric(row.l?.[1] || row.l?.[0]),
-      volume: numeric(row.v?.[1] || row.v?.[0]),
-      currency: 'USD',
-      exchange: 'Kraken',
-      source: 'Kraken public spot REST',
-      sourceTimestamp: null,
-      receivedAt: new Date().toISOString(),
-      delayed: false
-    };
+    return normalizeQuote(Object.values(result)[0], pair);
   });
 }
 
@@ -193,6 +208,6 @@ async function searchPairs(query, limit = 25) {
 }
 
 module.exports = {
-  INTERVALS, canonicalSymbol, displaySymbol, mapPair, normalizeCandles,
+  INTERVALS, canonicalSymbol, displaySymbol, mapPair, normalizeCandles, normalizeQuote,
   getPairs, resolvePair, getSeries, getQuote, searchPairs
 };
