@@ -112,3 +112,20 @@ Every handoff records: date/session; task; files changed; commit SHA; exact comm
 - **RELEASED:** authorized production deployment completed and verified.
 
 Never use DONE, RELEASE-READY or RELEASED based on appearance, intention or a successful syntax check alone.
+
+
+### December 8 — Noon data reliability
+
+- Re-read the morning handoff and current Kraken adapter, API routes, no-key policy, existing tests and quality workflow before editing.
+- Verified the programmatic market-data scope is Kraken USD-quoted spot crypto pairs only. Equities remain hosted-chart display-only; no programmatic equity feed or scanner is configured. Do not describe the product as covering all stocks or all markets.
+- Corrected quote freshness semantics in `api-server/providers/kraken.js`: Kraken Ticker supplies no source timestamp, so responses now use `sourceTimestamp: null`, a local `receivedAt`, `freshness: 'unverified'`, `delayed: null`, and an explicit `timestampMeaning`. This prevents the API from implying verified live freshness when the upstream payload cannot establish it.
+- Extracted deterministic quote normalization into `normalizeQuote`; it rejects missing/non-positive last prices and preserves the provider's available 24-hour fields.
+- Provider network errors now distinguish request timeout (504), generic network failure (502), upstream HTTP 429 (429), and malformed/invalid payload (502). These failure branches still need dedicated injected-fetch tests; they are not marked complete.
+- Added known-answer quote metadata/value tests and an invalid-price test in `api-server/tests/public-data-boundary.test.js`.
+- First CI run #48010755748 exposed a strict floating-point equality assertion (actual 2.875000000000002 vs expected 2.875); changed the test to a numerical tolerance rather than weakening production code.
+- Final CI run #48010918253 passed: API syntax, browser inline-script syntax, and the complete API smoke test suite. No local test execution was performed.
+- Commits: `dca99d6d5174a9cc29d5220e28cc5b2c7a89fbcd` (provider semantics) and `3fa9cd9714b2ce3c1b69f72ee2132aca3e4e7c07` (initial tests), followed by `13907282dc93eb0e90d43bf396c82299839a19a8` (floating-point test correction).
+- CI evidence: https://github.com/jadeking5128-beep/Chromechart/actions/runs/48010918253
+- Deployment: Vercel reports a successful deployment check for the preceding code commit, but no direct production browser/API request could be verified in this run. Render deployment of the latest API commit is UNKNOWN; do not treat CI success as runtime deployment proof.
+- Remaining P0/P1 data work: deterministic injected-fetch tests for timeout, 429, malformed JSON/payload, empty ticker, and pair-catalogue failure; explicit stale-cache behavior; bounded rate-limit map cleanup and proxy-IP trust review (morning owner); verify live Render API response after auto-deploy.
+- **Next exact action — evening:** use the updated quote contract without treating `delayed: null` as false/live; verify UI gracefully labels unknown freshness, then run real Vercel ↔ Render smoke tests for health, CORS, pair search, candles, quote, scanner and error states. Keep market data educational/informational; no order execution.
