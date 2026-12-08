@@ -72,7 +72,7 @@ test('Kraken ticker quote does not claim source freshness when no source timesta
   }, { symbol: 'BTCUSD' }, '2026-12-08T07:00:00.000Z');
 
   assert.equal(quote.price, 123.45);
-  assert.equal(quote.change, 2.875);
+  assert.ok(Math.abs(quote.change - 2.875) < 1e-10);
   assert.equal(quote.high, 125);
   assert.equal(quote.low, 117);
   assert.equal(quote.volume, 200);
