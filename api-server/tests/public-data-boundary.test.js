@@ -52,9 +52,12 @@ test('Kraken candles are sorted by source timestamp', () => {
   assert.ok(values[0].time < values[1].time);
 });
 
-test('Kraken interval mapping is explicit and rejects unsupported values', () => {
-  assert.equal(kraken.INTERVALS['1d'], 1440);
-  assert.equal(kraken.INTERVALS['1wk'], 10080);
-  assert.equal(kraken.INTERVALS['5m'], 5);
-  assert.equal(kraken.INTERVALS['1s'], undefined);
+test('Kraken interval mapping exposes exact supported source intervals only', () => {
+  assert.deepEqual({ ...kraken.INTERVALS }, {
+    '1m': 1, '5m': 5, '15m': 15, '30m': 30,
+    '1h': 60, '4h': 240, '1d': 1440, '1wk': 10080, '15d': 21600
+  });
+  for (const unsupported of ['1s', '2m', '90m', '5d', '1mo', '3mo']) {
+    assert.equal(kraken.INTERVALS[unsupported], undefined, unsupported + ' must not silently map to another interval');
+  }
 });
