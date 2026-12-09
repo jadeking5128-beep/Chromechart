@@ -89,3 +89,49 @@ test('Kraken ticker quote rejects a missing or non-positive last price', () => {
     error => error.status === 502
   );
 });
+
+
+test('Kraken request wrapper maps timeout and network failures to explicit gateway errors', async () => {
+  const timeout = Object.assign(new Error('deadline exceeded'), { name: 'TimeoutError' });
+  await assert.rejects(
+    kraken.fetchJson('Ticker', {}, async () => { throw timeout; }),
+    error => error.status === 504 && /timed out/.test(error.message)
+  );
+  await assert.rejects(
+    kraken.fetchJson('Ticker', {}, async () => { throw new Error('socket reset'); }),
+    error => error.status === 502 && /request failed/.test(error.message)
+  );
+});
+
+test('Kraken request wrapper preserves upstream rate limiting', async () => {
+  await assert.rejects(
+    kraken.fetchJson('Ticker', {}, async () => ({
+      ok: false, status: 429, json: async () => ({ error: [] })
+    })),
+    error => error.status === 429 && /HTTP 429/.test(error.message)
+  );
+});
+
+test('Kraken request wrapper rejects malformed JSON and provider error payloads', async () => {
+  await assert.rejects(
+    kraken.fetchJson('Ticker', {}, async () => ({
+      ok: true, status: 200, json: async () => { throw new SyntaxError('invalid JSON'); }
+    })),
+    error => error.status === 502 && /invalid response/.test(error.message)
+  );
+  await assert.rejects(
+    kraken.fetchJson('Ticker', {}, async () => ({
+      ok: true, status: 200, json: async () => ({ error: ['EGeneral:Temporary lockout'] })
+    })),
+    error => error.status === 502 && /Temporary lockout/.test(error.message)
+  );
+});
+
+test('Kraken request wrapper rejects a success response with a non-array error field', async () => {
+  await assert.rejects(
+    kraken.fetchJson('Ticker', {}, async () => ({
+      ok: true, status: 200, json: async () => ({ error: 'unexpected' })
+    })),
+    error => error.status === 502 && /invalid response/.test(error.message)
+  );
+});
