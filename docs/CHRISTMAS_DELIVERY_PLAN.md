@@ -160,3 +160,18 @@ Never use DONE, RELEASE-READY or RELEASED based on appearance, intention or a su
 - Milestone: Dec 9 provider reliability work remains IN PROGRESS. CI and Vercel deployment checks are green for the current head; Render API deployment and end-to-end Vercel-to-Render runtime gates remain red/unknown. Product is NOT RELEASE-READY.
 - Next exact action — noon: continue deterministic provider failure tests and quote contract validation against source. Separately request/verify the Render deploy record for the exact API commit; do not infer it from process restarts.
 - Next exact action — evening: perform the production browser/API smoke only after the API version and health response are identified. Resolve the market-directory scope decision without inventing a catalogue or data source.
+
+
+### December 9 — Noon provider failure-path tests
+
+- Re-read the canonical plan and December 9 morning handoff before editing. Verified repository identity against GitHub metadata, clone URL, README product identity and production references. No other repository was accessed.
+- Confirmed the actual no-key architecture: Kraken public Spot REST is the programmatic source for USD-quoted crypto pairs; equities/indices are hosted TradingView display-only and are not programmatically scanned. No Yahoo Finance adapter is configured. Kraken Ticker has no source timestamp; quote freshness remains unverified by design.
+- Added an injectable fetch implementation to the Kraken transport wrapper. Production behavior still defaults to the native global fetch; tests can now supply deterministic transport responses without network access.
+- Added deterministic tests for timeout → 504, generic network failure → 502, upstream HTTP 429 preservation, malformed JSON → 502, Kraken error payload → 502, and invalid non-array error shape → 502.
+- Files changed: `api-server/providers/kraken.js`; `api-server/tests/public-data-boundary.test.js`.
+- Commits: `a9b72e9c1d073a1ade4cafe5042ff9a52ef55b86` (transport injection) and `98bedea7f42d98d9c7d5b16ce53665fcadf09e51` (failure-path tests).
+- CI status for the exact test commit is not yet available from the GitHub workflow-run lookup (it returned no runs); do not claim tests passed. No local test execution was performed in this environment.
+- Direct Render live health and API response could not be independently verified in this run. Render deployment of the new commits is therefore UNKNOWN. Existing P0 remains: deployed API version/runtime and Vercel-to-Render integration are unverified.
+- Remaining noon data work: test empty ticker and pair-catalogue failure paths; verify stale-cache behavior and provider cache semantics; add an injected test for upstream HTTP 5xx and non-JSON HTTP error responses. Pair-catalogue cache invalidation/retry behavior needs explicit coverage.
+- **Next exact action — evening:** verify whether the latest API commits have deployed; use the current quote contract without treating `delayed: null` as live; exercise the actual chart and scanner UI only against real returned data; record API health, CORS, pair search, candle and quote outcomes. The market directory remains blocked by frontend calls to unimplemented `/api/indices` and `/api/instruments` and an unprovisioned catalogue; keep it out of release scope unless a genuine permitted data source is approved.
+- Milestone remains IN PROGRESS / NOT RELEASE-READY.
