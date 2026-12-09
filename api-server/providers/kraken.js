@@ -18,12 +18,12 @@ function cacheGet(key, ttl, loader) {
   });
 }
 
-async function fetchJson(path, params = {}) {
+async function fetchJson(path, params = {}, fetchImpl = fetch) {
   const url = new URL(BASE + '/' + path);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
   let response;
   try {
-    response = await fetch(url, {
+    response = await fetchImpl(url, {
       headers: { Accept: 'application/json', 'User-Agent': 'ChromeChart/1.0 public-market-data' },
       signal: AbortSignal.timeout(12000)
     });
@@ -208,6 +208,6 @@ async function searchPairs(query, limit = 25) {
 }
 
 module.exports = {
-  INTERVALS, canonicalSymbol, displaySymbol, mapPair, normalizeCandles, normalizeQuote,
+  INTERVALS, canonicalSymbol, displaySymbol, mapPair, normalizeCandles, normalizeQuote, fetchJson,
   getPairs, resolvePair, getSeries, getQuote, searchPairs
 };
