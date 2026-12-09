@@ -42,7 +42,8 @@ async function fetchJson(path, params = {}, fetchImpl = fetch) {
     throw error;
   }
   if (!payload || !Array.isArray(payload.error) || payload.error.length) {
-    const error = new Error(payload?.error?.join('; ') || 'Kraken returned an invalid response.');
+    const providerErrors = Array.isArray(payload?.error) ? payload.error.join('; ') : '';
+    const error = new Error(providerErrors || 'Kraken returned an invalid response.');
     error.status = 502;
     throw error;
   }
