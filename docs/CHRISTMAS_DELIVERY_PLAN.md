@@ -212,3 +212,19 @@ Never use DONE, RELEASE-READY or RELEASED based on appearance, intention or a su
 - Milestone: Dec 9–11 provider/deployment reliability remains IN PROGRESS. CI is green for commit #84; Render production deployment and API runtime gates remain BLOCKED/UNKNOWN. Product remains **NOT RELEASE-READY**.
 - **Next exact action — noon:** continue data reliability work against current source; finish empty-ticker and pair-catalogue failure tests and cache/retry behavior. Do not assume those code changes are deployed.
 - **Next exact action — evening:** after obtaining a verifiable Render deployment SHA and successful API health response, run CORS, pair discovery, candle, quote and browser chart/scanner smoke. If deployment identity remains unknown, document the blocker and do not present stale-runtime results as current-source validation.
+
+
+### December 10 — Noon provider reliability
+
+- Re-verified the exact installed repository metadata (jadeking5128-beep/Chromechart), clone URL, README product identity and production references (chromechart.vercel.app, chromechart-api.onrender.com). Default branch is main; no unrelated repository was accessed.
+- Re-read the canonical delivery plan, Kraken adapter, API package scripts and public-data boundary tests before editing. Confirmed the project remains strict no-key mode: Kraken USD spot pairs are programmatic crypto data; equities/indices are hosted TradingView display-only.
+- Extended the provider's pair-catalogue function to accept an injectable fetch implementation while retaining native fetch as its production default. This allows deterministic tests of pair-catalogue failure and retry without calling Kraken or mutating production behavior.
+- Added regression coverage for an empty/missing ticker payload (structured 502), a failed AssetPairs catalogue request followed by a successful retry (failed result is not cached; successful catalogue is cached), upstream HTTP 503 and non-JSON HTTP error responses.
+- Files changed: api-server/providers/kraken.js, api-server/tests/public-data-boundary.test.js.
+- Commits: 243992793981fae51e4f6ecf06e5c05b5e8f741e (injectable pair-catalogue transport); ff4609a70a047bc219c33576ea765a56ca6bb67d (empty ticker, catalogue retry/cache and upstream error tests).
+- GitHub Actions lookup for exact test commit ff4609a70a047bc219c33576ea765a56ca6bb67d returned no workflow runs at the time of this handoff. No local Node test execution was available in this connector run. Therefore the newly added tests are COMMITTED BUT NOT YET VERIFIED; do not mark them passed until an Actions run or local npm test confirms.
+- Pair-catalogue behavior: failed cacheGet loaders do not write a cache row, and pairCataloguePromise.finally clears the in-flight promise after either resolution or rejection. The new test exercises failure → recovery → cached success.
+- No deployment was triggered. Render runtime version, live API health, CORS, and Vercel-to-Render integration remain unverified; previous canonical evidence still reports the Render service on the Dec 7 deployment SHA 429e7c6c. These tests are provider-source/CI work, not production deployment proof.
+- Next exact noon actions: obtain the Actions result for ff4609a; if it fails, fix the test or production defect without weakening assertions. Then add explicit stale-cache behavior tests and inspect the rate-limit/cache interaction with the morning owner. Keep the Kraken quote freshness label unverified because the ticker has no source timestamp.
+- Evening handoff: provider API behavior remains unchanged except for test injection; no UI contract changes. Continue to treat quote freshness 'unverified' and delayed null as unknown, not live. Do not use a successful CI result as evidence of a deployed Render API.
+- Milestone: Dec 9–11 provider/data reliability IN PROGRESS. Product remains NOT RELEASE-READY.
