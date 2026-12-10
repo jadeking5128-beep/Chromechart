@@ -83,10 +83,10 @@ function mapPair(key, pair) {
   };
 }
 
-async function getPairs() {
+async function getPairs(fetchImpl = fetch) {
   return cacheGet('asset-pairs', 60 * 60 * 1000, async () => {
     if (!pairCataloguePromise) {
-      pairCataloguePromise = fetchJson('AssetPairs').then(result => {
+      pairCataloguePromise = fetchJson('AssetPairs', {}, fetchImpl).then(result => {
         const rows = Object.entries(result).map(([key, pair]) => mapPair(key, pair))
           .filter(row => /^[A-Z0-9]{4,20}$/.test(row.symbol) && row.symbol.endsWith('USD'));
         const unique = new Map(rows.map(row => [row.symbol, row]));
