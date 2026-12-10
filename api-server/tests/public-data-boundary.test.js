@@ -135,3 +135,59 @@ test('Kraken request wrapper rejects a success response with a non-array error f
     error => error.status === 502 && /invalid response/.test(error.message)
   );
 });
+
+
+test('Kraken empty ticker response is rejected as an upstream data error', () => {
+  assert.throws(
+    () => kraken.normalizeQuote(undefined, { symbol: 'BTCUSD' }, '2026-12-10T07:00:00.000Z'),
+    error => error.status === 502 && /no ticker/.test(error.message)
+  );
+});
+
+test('Kraken pair catalogue failure is not cached and a later request can recover', async () => {
+  let calls = 0;
+  const failedFetch = async () => {
+    calls += 1;
+    return { ok: true, status: 200, json: async () => ({ error: ['EGeneral:Temporary lockout'] }) };
+  };
+  await assert.rejects(
+    kraken.getPairs(failedFetch),
+    error => error.status === 502 && /Temporary lockout/.test(error.message)
+  );
+
+  const recoveredFetch = async () => {
+    calls += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        error: [],
+        result: {
+          XXBTZUSD: { altname: 'XBTUSD', wsname: 'XBT/USD' },
+          XETHZUSD: { altname: 'ETHUSD', wsname: 'ETH/USD' }
+        }
+      })
+    };
+  };
+  const pairs = await kraken.getPairs(recoveredFetch);
+  assert.equal(calls, 2);
+  assert.deepEqual(pairs.map(pair => pair.symbol), ['BTCUSD', 'ETHUSD']);
+  assert.equal((await kraken.getPairs(async () => {
+    throw new Error('cached catalogue should not refetch');
+  })).length, 2);
+});
+
+test('Kraken HTTP server errors and non-JSON error bodies map to gateway failures', async () => {
+  await assert.rejects(
+    kraken.fetchJson('AssetPairs', {}, async () => ({
+      ok: false, status: 503, json: async () => ({ error: [] })
+    })),
+    error => error.status === 502 && /HTTP 503/.test(error.message)
+  );
+  await assert.rejects(
+    kraken.fetchJson('AssetPairs', {}, async () => ({
+      ok: false, status: 502, json: async () => { throw new SyntaxError('not JSON'); }
+    })),
+    error => error.status === 502 && /HTTP 502/.test(error.message)
+  );
+});
