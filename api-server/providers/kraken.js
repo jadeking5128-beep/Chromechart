@@ -118,7 +118,7 @@ function normalizeCandles(rows) {
   for (const row of Array.isArray(rows) ? rows : []) {
     const time = numeric(row?.[0]);
     const open = numeric(row?.[1]), high = numeric(row?.[2]), low = numeric(row?.[3]);
-    const close = numeric(row?.[4]), volume = numeric(row?.[6]) ?? 0;
+    const close = numeric(row?.[4]), volume = numeric(row?.[6]);
     if ([time, open, high, low, close, volume].some(value => value === null)) continue;
     if (time <= 0 || open <= 0 || high <= 0 || low <= 0 || close <= 0 || volume < 0) continue;
     if (high < Math.max(open, close, low) || low > Math.min(open, close, high)) continue;
