@@ -42,6 +42,15 @@ test('Kraken candle normalization rejects invalid OHLC and deduplicates timestam
   assert.equal(values[0].volume, 120);
 });
 
+test('Kraken candle normalization rejects missing or malformed volume instead of fabricating zero', () => {
+  const rows = [
+    [1764540000, '10', '12', '9', '11', '10.5'],
+    [1764540300, '10', '12', '9', '11', '10.5', 'not-a-number'],
+    [1764540600, '10', '12', '9', '11', '10.5', '']
+  ];
+  assert.deepEqual(kraken.normalizeCandles(rows), []);
+});
+
 test('Kraken candles are sorted by source timestamp', () => {
   const rows = [
     [1764540300, '11', '13', '10', '12', '12', '80', 7],
