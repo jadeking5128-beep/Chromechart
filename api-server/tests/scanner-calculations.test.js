@@ -17,13 +17,14 @@ const sandbox = {};
 vm.runInNewContext(
   [
     extractFunction('ema'),
+    extractFunction('macd'),
     extractFunction('rsi'),
     extractFunction('detector'),
     'globalThis.__scanner = { ema, rsi, detector };'
   ].join('\n'),
   sandbox
 );
-const { ema, rsi, detector } = sandbox.__scanner;
+const { ema, macd, rsi, detector } = sandbox.__scanner;
 
 test('production EMA matches a hand-calculated period-2 reference', () => {
   const actual = ema([10, 20, 30], 2);
@@ -86,4 +87,42 @@ test('production Wilder RSI returns neutral 50 for a flat series', () => {
 
 test('production Wilder RSI returns 0 for an uninterrupted falling series', () => {
   assert.equal(rsi(Array.from({ length: 30 }, (_, i) => 130 - i), 14), 0);
+});
+
+test('production MACD histogram matches a deterministic 12/26/9 reference', () => {
+  const closes = Array.from({ length: 80 }, (_, i) => 100 + 0.2 * i + Math.sin(i * 0.7) * 3);
+  const result = macd(closes);
+  assert.equal(result.line.length, closes.length);
+  assert.equal(result.signal.length, closes.length);
+  assert.equal(result.histogram.length, closes.length);
+  assert.ok(Math.abs(result.line.at(-1) - 1.0729881608190226) < 1e-12);
+  assert.ok(Math.abs(result.signal.at(-1) - 1.3816002150589988) < 1e-12);
+  assert.ok(Math.abs(result.histogram.at(-1) - (-0.3086120542399762)) < 1e-12);
+});
+
+test('production MACD histogram is zero for the initial seeded sample', () => {
+  assert.equal(macd([100]).histogram[0], 0);
+});
+
+test('scanner relative volume uses the prior 20 completed candles and includes the 1.05 threshold', () => {
+  const rows = Array.from({ length: 66 }, (_, i) => ({
+    time: 1760000000 + i * 86400,
+    open: 99 + i, high: 101 + i, low: 98 + i,
+    close: 100 + i, volume: i === 64 ? 105 : 100
+  }));
+  rows[65] = { time: rows[64].time + 86400, open: 1, high: 2, low: 0.5, close: 1, volume: 1 };
+  const result = detector(rows);
+  assert.ok(Math.abs(result.relativeVolume - 1.05) < 1e-12);
+});
+
+test('scanner does not invent relative volume when the prior 20-candle baseline is zero', () => {
+  const rows = Array.from({ length: 66 }, (_, i) => ({
+    time: 1760000000 + i * 86400,
+    open: 99 + i, high: 101 + i, low: 98 + i,
+    close: 100 + i, volume: i === 64 ? 100 : (i >= 44 && i <= 63 ? 0 : 100)
+  }));
+  rows[65] = { time: rows[64].time + 86400, open: 1, high: 2, low: 0.5, close: 1, volume: 1 };
+  const result = detector(rows);
+  assert.equal(result.relativeVolume, null);
+  assert.equal(result.bias, 'MIXED');
 });
