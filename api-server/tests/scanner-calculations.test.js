@@ -20,7 +20,7 @@ vm.runInNewContext(
     extractFunction('macd'),
     extractFunction('rsi'),
     extractFunction('detector'),
-    'globalThis.__scanner = { ema, rsi, detector };'
+    'globalThis.__scanner = { ema, macd, rsi, detector };'
   ].join('\n'),
   sandbox
 );
