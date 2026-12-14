@@ -79,3 +79,11 @@ test('production scanner does not classify incomplete history as directional', (
   assert.equal(result.bias, 'MIXED');
   assert.equal(result.score, 0);
 });
+
+test('production Wilder RSI returns neutral 50 for a flat series', () => {
+  assert.equal(rsi(Array.from({ length: 30 }, () => 100), 14), 50);
+});
+
+test('production Wilder RSI returns 0 for an uninterrupted falling series', () => {
+  assert.equal(rsi(Array.from({ length: 30 }, (_, i) => 130 - i), 14), 0);
+});
