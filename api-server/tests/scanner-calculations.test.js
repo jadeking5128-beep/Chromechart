@@ -126,3 +126,21 @@ test('scanner does not invent relative volume when the prior 20-candle baseline 
   assert.equal(result.relativeVolume, null);
   assert.equal(result.bias, 'MIXED');
 });
+
+test('production EMA20/EMA50 alignment is bullish on a rising series and bearish on a falling series', () => {
+  const rising = Array.from({ length: 100 }, (_, i) => 100 + i);
+  const falling = Array.from({ length: 100 }, (_, i) => 200 - i);
+  assert.ok(ema(rising, 20).at(-1) > ema(rising, 50).at(-1));
+  assert.ok(ema(falling, 20).at(-1) < ema(falling, 50).at(-1));
+});
+
+test('production Wilder RSI preserves the documented lower and upper scanner-band boundaries', () => {
+  const seriesFor = (gainTotal, lossTotal) => {
+    const values = [100];
+    for (let i = 0; i < 13; i++) values.push(values.at(-1) + gainTotal / 13);
+    values.push(values.at(-1) - lossTotal);
+    return values;
+  };
+  assert.ok(Math.abs(rsi(seriesFor(13, 12), 14) - 52) < 1e-10);
+  assert.ok(Math.abs(rsi(seriesFor(17, 8), 14) - 68) < 1e-10);
+});
