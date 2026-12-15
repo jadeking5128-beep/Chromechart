@@ -3,13 +3,14 @@
 const http = require('node:http');
 const { URL } = require('node:url');
 const kraken = require('./providers/kraken');
+const { createRateLimiter } = require('./lib/rate-limit');
 
 const PORT = Number(process.env.PORT || 10000);
 const ALLOWED_ORIGINS = new Set(
   (process.env.ALLOWED_ORIGINS || 'https://chromechart.vercel.app,http://localhost:3000,http://127.0.0.1:5500')
     .split(',').map(value => value.trim()).filter(Boolean)
 );
-const requestCounts = new Map();
+const rateLimit = createRateLimiter({ limit: 100, windowMs: 60000, maxEntries: 10000 });
 
 function send(res, status, payload, origin) {
   res.writeHead(status, {
@@ -26,16 +27,6 @@ function validSymbol(value) {
   return typeof value === 'string' && /^[A-Za-z0-9.^_=&/-]{1,48}$/.test(value);
 }
 
-function rateLimit(ip) {
-  const now = Date.now();
-  const row = requestCounts.get(ip);
-  if (!row || now - row.start > 60000) {
-    requestCounts.set(ip, { start: now, count: 1 });
-    return true;
-  }
-  row.count += 1;
-  return row.count <= 100;
-}
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || '';
