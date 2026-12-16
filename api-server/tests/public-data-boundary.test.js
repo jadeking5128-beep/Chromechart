@@ -99,6 +99,30 @@ test('Kraken ticker quote rejects a missing or non-positive last price', () => {
   );
 });
 
+test('Kraken ticker rejects malformed field shapes instead of parsing the first character of strings', () => {
+  const valid = { c: ['123.45'], o: '120', h: ['124', '125'], l: ['118', '117'], v: ['100', '200'] };
+  for (const malformed of [
+    { ...valid, c: '123.45' },
+    { ...valid, h: '124,125' },
+    { ...valid, l: '118,117' },
+    { ...valid, v: '100,200' },
+    { ...valid, v: ['100', '-1'] },
+    { ...valid, o: '0' }
+  ]) {
+    assert.throws(
+      () => kraken.normalizeQuote(malformed, { symbol: 'BTCUSD' }, '2026-12-16T07:00:00.000Z'),
+      error => error.status === 502 && /invalid ticker payload/.test(error.message)
+    );
+  }
+});
+
+test('Kraken ticker preserves a legitimate zero-volume snapshot', () => {
+  const quote = kraken.normalizeQuote({
+    c: ['123.45'], o: '120', h: ['124', '125'], l: ['118', '117'], v: ['0', '0']
+  }, { symbol: 'BTCUSD' }, '2026-12-16T07:00:00.000Z');
+  assert.equal(quote.volume, 0);
+});
+
 
 test('Kraken request wrapper maps timeout and network failures to explicit gateway errors', async () => {
   const timeout = Object.assign(new Error('deadline exceeded'), { name: 'TimeoutError' });
