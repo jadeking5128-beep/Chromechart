@@ -168,20 +168,23 @@ function normalizeQuote(row, pair, receivedAt = new Date().toISOString()) {
     error.status = 502;
     throw error;
   }
-  const price = numeric(row.c?.[0]);
+  const price = Array.isArray(row.c) ? numeric(row.c[0]) : null;
   const open = numeric(row.o);
-  if (!(price > 0)) {
-    const error = new Error('Kraken returned an invalid last price.');
+  const high = Array.isArray(row.h) ? (numeric(row.h[1]) ?? numeric(row.h[0])) : null;
+  const low = Array.isArray(row.l) ? (numeric(row.l[1]) ?? numeric(row.l[0])) : null;
+  const volume = Array.isArray(row.v) ? (numeric(row.v[1]) ?? numeric(row.v[0])) : null;
+  if (!(price > 0) || !(open > 0) || !(high > 0) || !(low > 0) || volume === null || volume < 0) {
+    const error = new Error('Kraken returned an invalid ticker payload.');
     error.status = 502;
     throw error;
   }
   return {
     symbol: pair.symbol,
     price,
-    change: open > 0 ? (price - open) / open * 100 : null,
-    high: numeric(row.h?.[1] || row.h?.[0]),
-    low: numeric(row.l?.[1] || row.l?.[0]),
-    volume: numeric(row.v?.[1] || row.v?.[0]),
+    change: (price - open) / open * 100,
+    high,
+    low,
+    volume,
     currency: 'USD',
     exchange: 'Kraken',
     source: 'Kraken public spot REST',
