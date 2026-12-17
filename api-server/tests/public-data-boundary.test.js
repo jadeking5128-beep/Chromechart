@@ -224,3 +224,27 @@ test('Kraken HTTP server errors and non-JSON error bodies map to gateway failure
     error => error.status === 502 && /HTTP 502/.test(error.message)
   );
 });
+
+
+test('Kraken series metadata never labels the newest OHLC candle as verified live or complete', () => {
+  const values = kraken.normalizeCandles([
+    [1764540000, '10', '12', '9', '11', '10.5', '100', 10],
+    [1764540300, '11', '13', '10', '12', '12', '80', 7]
+  ]);
+  const meta = kraken.seriesMetadata('BTCUSD', 5, values, '2026-12-17T07:00:00.000Z');
+  assert.equal(meta.receivedAt, '2026-12-17T07:00:00.000Z');
+  assert.equal(meta.latestCandleOpenTime, new Date(1764540300 * 1000).toISOString());
+  assert.equal(meta.intervalMinutes, 5);
+  assert.equal(meta.latestCandleMayBeForming, true);
+  assert.equal(meta.freshness, 'unverified');
+  assert.equal(meta.delayed, null);
+  assert.match(meta.timestampMeaning, /does not identify whether the newest candle is complete/);
+});
+
+test('Kraken series metadata handles an empty normalized series without inventing a timestamp', () => {
+  const meta = kraken.seriesMetadata('BTCUSD', 60, [], '2026-12-17T07:00:00.000Z');
+  assert.equal(meta.latestCandleOpenTime, null);
+  assert.equal(meta.latestCandleMayBeForming, true);
+  assert.equal(meta.freshness, 'unverified');
+  assert.equal(meta.delayed, null);
+});
