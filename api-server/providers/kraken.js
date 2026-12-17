@@ -146,20 +146,29 @@ async function getSeries(symbol, interval = '1d', outputsize = 300) {
       throw error;
     }
     return {
-      meta: {
-        symbol: pair.symbol,
-        currency: 'USD',
-        exchange: 'Kraken',
-        source: 'Kraken public spot REST',
-        delayed: false,
-        timestampMeaning: 'source candle open time',
-        intervalMinutes: minutes,
-        historyLimit: 'Kraken OHLC returns at most 720 recent candles'
-      },
+      meta: seriesMetadata(pair.symbol, minutes, values),
       values: values.slice(-size).map(row => ({ ...row, datetime: new Date(row.time * 1000).toISOString() })),
       status: 'ok'
     };
   });
+}
+
+function seriesMetadata(symbol, intervalMinutes, values, receivedAt = new Date().toISOString()) {
+  const latest = values.at(-1);
+  return {
+    symbol,
+    currency: 'USD',
+    exchange: 'Kraken',
+    source: 'Kraken public spot REST',
+    receivedAt,
+    latestCandleOpenTime: latest ? new Date(latest.time * 1000).toISOString() : null,
+    intervalMinutes,
+    latestCandleMayBeForming: true,
+    freshness: 'unverified',
+    delayed: null,
+    timestampMeaning: 'Candle time is its source open time. Kraken OHLC does not identify whether the newest candle is complete; treat the newest candle as potentially forming.',
+    historyLimit: 'Kraken OHLC returns at most 720 recent candles'
+  };
 }
 
 function normalizeQuote(row, pair, receivedAt = new Date().toISOString()) {
@@ -212,6 +221,6 @@ async function searchPairs(query, limit = 25) {
 }
 
 module.exports = {
-  INTERVALS, canonicalSymbol, displaySymbol, mapPair, normalizeCandles, normalizeQuote, fetchJson,
+  INTERVALS, canonicalSymbol, displaySymbol, mapPair, normalizeCandles, seriesMetadata, normalizeQuote, fetchJson,
   getPairs, resolvePair, getSeries, getQuote, searchPairs
 };
