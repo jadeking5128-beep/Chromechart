@@ -1,4 +1,4 @@
-# ChromeShip — Courier Workspace
+# XE3 — Courier Workspace
 
 Static, no-key, no-subscription courier rate comparison and shipment-record workspace.
 
@@ -7,7 +7,7 @@ Static, no-key, no-subscription courier rate comparison and shipment-record work
 - Repository: https://github.com/jadeking5128-beep/Chromechart
 - Branch: courier-platform
 - Root directory: courier-platform
-- Build command: echo "ChromeShip static app ready"
+- Build command: echo "XE3 static app ready"
 - Publish directory: .
 
 ## Current operating mode
