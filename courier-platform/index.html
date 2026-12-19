@@ -31,9 +31,12 @@ footer{border-top:1px solid #252525;padding:18px 0 0;display:flex;justify-conten
 @media(max-width:760px){.hero{grid-template-columns:1fr;padding:57px 0 30px;gap:20px}.heroaside{border-left:0;border-top:1px solid #333;padding:14px 0 0}.searchrow{grid-template-columns:1fr 1fr}.searchbox{grid-column:1/-1}.cards{grid-template-columns:1fr}.sources{grid-template-columns:1fr 1fr}}
 @media(max-width:460px){.topright{font-size:8px}.brand small{display:none}.sources{grid-template-columns:1fr}.doc{padding:15px}.doc h3{font-size:17px}.docfoot{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.access-gate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 35%,#151515 0,#050505 60%);transition:opacity .35s,visibility .35s}.access-gate[hidden]{display:none}.gate-panel{width:min(390px,100%);border:1px solid #333;background:#090909;padding:30px 26px;border-radius:8px;box-shadow:0 25px 100px #000}.gate-brand{font-size:20px;font-weight:900;letter-spacing:-.09em;display:flex;align-items:center;gap:10px}.gate-panel h1{font-size:29px;letter-spacing:-.06em;line-height:1;margin:34px 0 9px}.gate-panel p{font-size:11px;line-height:1.6;color:#888;margin:0 0 22px}.gate-label{display:block;font:9px var(--mono);letter-spacing:.13em;color:#999;margin-bottom:8px}.gate-input{width:100%;padding:13px;border:1px solid #3a3a3a;border-radius:4px;background:#050505;color:#fff;font:18px var(--mono);letter-spacing:.3em}.gate-submit{width:100%;margin-top:10px;padding:13px;border:1px solid #eee;border-radius:4px;background:#eee;color:#050505;font:10px var(--mono);font-weight:800;letter-spacing:.12em;cursor:pointer}.gate-submit:hover{background:#ccc}.gate-error{min-height:18px;margin-top:10px!important;color:#e0a0a0!important}.gate-foot{font:8px var(--mono);letter-spacing:.1em;color:#555;margin-top:25px}
 </style>
 </head>
-<body>
+<body><section class="access-gate" id="accessGate" aria-label="XE3 access code"><div class="gate-panel"><div class="gate-brand"><i class="mark"></i> XE3</div><h1>Restricted access.</h1><p>Enter the access code to open the public records archive.</p><form id="gateForm"><label class="gate-label" for="accessCode">ACCESS CODE</label><input class="gate-input" id="accessCode" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required aria-describedby="gateError"><button class="gate-submit" type="submit">UNLOCK ARCHIVE&nbsp; ↗</button><p class="gate-error" id="gateError" role="alert"></p></form><div class="gate-foot">XE3 / ACCESS CONTROL</div></div></section>
+
 <header class="top"><div class="brand"><i class="mark"></i>XE3 <small>PUBLIC RECORDS ARCHIVE</small></div><div class="topright">UNITED STATES · PUBLIC RELEASES</div></header>
 <main>
 <section class="hero">
@@ -83,6 +86,13 @@ footer{border-top:1px solid #252525;padding:18px 0 0;display:flex;justify-conten
 <footer><span>XE3 / PUBLIC RECORDS ARCHIVE</span><span>INDEPENDENT INDEX · NOT A U.S. GOVERNMENT WEBSITE</span></footer>
 </main>
 <script>
-(()=>{'use strict';const search=document.getElementById('search'),agency=document.getElementById('agency'),kind=document.getElementById('kind'),cards=[...document.querySelectorAll('.doc')],count=document.getElementById('count'),empty=document.getElementById('empty');function filter(){const q=search.value.trim().toLowerCase(),a=agency.value,k=kind.value;let n=0;for(const card of cards){const text=(card.dataset.search+' '+card.innerText).toLowerCase(),ok=(!q||text.includes(q))&&(a==='all'||card.dataset.agency===a)&&(k==='all'||card.dataset.kind===k);card.hidden=!ok;if(ok)n++}count.textContent=String(n).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0')+' RECORDS';empty.style.display=n?'none':'block'}search.addEventListener('input',filter);agency.addEventListener('change',filter);kind.addEventListener('change',filter);filter()})();
+(()=>{'use strict';
+const gate=document.getElementById('accessGate'),form=document.getElementById('gateForm'),code=document.getElementById('accessCode'),error=document.getElementById('gateError');
+if(sessionStorage.getItem('xe3_access')==='granted')gate.hidden=true;
+form.addEventListener('submit',event=>{event.preventDefault();if(code.value==='5128'){sessionStorage.setItem('xe3_access','granted');gate.hidden=true;error.textContent='';}else{error.textContent='Incorrect access code. Try again.';code.value='';code.focus();}});
+const search=document.getElementById('search'),agency=document.getElementById('agency'),kind=document.getElementById('kind'),cards=[...document.querySelectorAll('.doc')],count=document.getElementById('count'),empty=document.getElementById('empty');
+function filter(){const q=search.value.trim().toLowerCase(),a=agency.value,k=kind.value;let n=0;for(const card of cards){const text=(card.dataset.search+' '+card.innerText).toLowerCase(),ok=(!q||text.includes(q))&&(a==='all'||card.dataset.agency===a)&&(k==='all'||card.dataset.kind===k);card.hidden=!ok;if(ok)n++}count.textContent=String(n).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0')+' RECORDS';empty.style.display=n?'none':'block'}
+search.addEventListener('input',filter);agency.addEventListener('change',filter);kind.addEventListener('change',filter);filter();code.focus();
+})();
 </script>
 </body></html>
