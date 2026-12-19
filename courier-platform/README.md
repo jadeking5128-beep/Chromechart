@@ -1,24 +1,31 @@
-# XE3 — Courier Workspace
+# XE3 — Public Records Archive
 
-Static, no-key, no-subscription courier rate comparison and shipment-record workspace.
+An independent, static index of publicly released United States government records. XE3 links visitors to original government repositories and direct file downloads where the issuing source provides them.
 
 ## Render configuration
-- Service type: Static Site
+- Service: Static Site
 - Repository: https://github.com/jadeking5128-beep/Chromechart
 - Branch: courier-platform
 - Root directory: courier-platform
-- Build command: echo "XE3 static app ready"
-- Publish directory: .
+- Build command: `echo "XE3 public records archive ready"`
+- Publish directory: `.`
+- URL: https://xe3.onrender.com
 
-## Current operating mode
-- Records and courier rate cards are stored in the current browser localStorage.
-- Rate cards are editable sample values, not official carrier tariffs.
-- Rate comparison is a local calculation.
-- Shipment creation generates an internal reference only; it does not book a parcel or create an official AWB.
-- Tracking events are manually entered; no live carrier tracking feed is connected.
-- JSON backup/restore, CSV export, and printable draft labels are included.
+## Scope
+- FBI Vault public FOIA releases and agency publications.
+- CIA Electronic Reading Room public releases.
+- National Archives electronic reading room and open-data resources.
+- DOJ FOIA annual datasets.
+- GovInfo official government publications.
 
-## Limitations
-A static free deployment without an authorized database or carrier integrations cannot provide shared multi-user persistence, live carrier quotations, automatic courier booking, pickup scheduling, or live carrier tracking. Do not represent local estimates or records as confirmed carrier services.
+## Source and release labels
+- FOIA release does not necessarily mean formally declassified.
+- Released records can contain redactions.
+- XE3 links to original government-hosted files; it does not modify source records or represent itself as a government agency.
+- External availability, formats and download behavior remain controlled by the source agency.
 
-Avoid entering sensitive customer information into this local demo workspace. Browser data is not synchronized and may be removed if browser storage is cleared.
+## Technical
+- Static HTML, CSS and JavaScript.
+- No API keys, third-party data APIs, account system or database.
+- Search and filters run locally in the browser.
+- No uploads or user document storage.
