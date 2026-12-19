@@ -28,6 +28,16 @@ h1{font-size:clamp(43px,7vw,88px);line-height:.91;letter-spacing:-.095em;margin:
 .sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px 0 36px}.sourcecard{border:1px solid #292929;padding:15px;border-radius:6px;background:#090909;text-decoration:none;transition:border-color .2s}.sourcecard:hover{border-color:#888}.sourcecard b{display:block;font-size:12px;margin:0 0 7px}.sourcecard span{font-size:10px;line-height:1.5;color:#777;display:block}.sourcecard em{display:block;font:9px var(--mono);color:#bbb;font-style:normal;margin-top:13px}
 .notice{border:1px solid #333;padding:15px 17px;border-radius:6px;color:#888;font-size:10px;line-height:1.7;margin:10px 0 35px}.notice b{color:#ddd}
 footer{border-top:1px solid #252525;padding:18px 0 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:9px var(--mono);letter-spacing:.08em;color:#666}
+
+/* Research workspace */
+.workspacebar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 0 18px}
+.workspace-actions{display:flex;gap:7px;flex-wrap:wrap}.toolbtn{border:1px solid #393939;background:#0b0b0b;color:#ddd;border-radius:4px;padding:9px 11px;font:9px var(--mono);letter-spacing:.06em;cursor:pointer;transition:background .2s,border-color .2s}.toolbtn:hover{background:#eee;color:#050505;border-color:#eee}.toolbtn.active{background:#eee;color:#050505;border-color:#eee}
+.sortwrap{display:flex;align-items:center;gap:8px;color:#777;font:9px var(--mono);letter-spacing:.1em}.sortwrap select{background:#0a0a0a;color:#ddd;border:1px solid #333;border-radius:4px;padding:9px;font:10px var(--mono)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 0 22px}.stat{border:1px solid #252525;background:#090909;border-radius:5px;padding:13px}.stat b{display:block;font:22px var(--mono);letter-spacing:-.07em;color:#eee}.stat span{display:block;margin-top:6px;font:8px var(--mono);letter-spacing:.12em;color:#777}
+.doc{position:relative}.doc-tools{display:flex;align-items:center;gap:7px}.savebtn{border:1px solid #3a3a3a;background:#090909;color:#aaa;border-radius:4px;padding:6px 8px;font:9px var(--mono);cursor:pointer}.savebtn[aria-pressed="true"]{background:#eee;color:#050505;border-color:#eee}.record-meta{display:flex;gap:7px;flex-wrap:wrap}.record-meta span{font:8px var(--mono);color:#777;border:1px solid #242424;border-radius:3px;padding:5px 7px}
+.research-panels{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 0 30px}.research-panel{border:1px solid #292929;background:#090909;border-radius:6px;padding:15px;min-width:0}.research-panel h3{font:10px var(--mono);letter-spacing:.12em;margin:0 0 12px;color:#ddd}.research-list{display:grid;gap:7px}.research-item{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #222;padding-top:9px;font-size:10px;color:#aaa}.research-item button{border:0;background:none;color:#aaa;cursor:pointer;font:9px var(--mono)}.research-empty{font-size:10px;color:#666;line-height:1.6}.statusline{font:9px var(--mono);color:#777;letter-spacing:.08em}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.research-panels{grid-template-columns:1fr}}
+
 @media(max-width:760px){.hero{grid-template-columns:1fr;padding:57px 0 30px;gap:20px}.heroaside{border-left:0;border-top:1px solid #333;padding:14px 0 0}.searchrow{grid-template-columns:1fr 1fr}.searchbox{grid-column:1/-1}.cards{grid-template-columns:1fr}.sources{grid-template-columns:1fr 1fr}}
 @media(max-width:460px){.topright{font-size:8px}.brand small{display:none}.sources{grid-template-columns:1fr}.doc{padding:15px}.doc h3{font-size:17px}.docfoot{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
@@ -45,6 +55,12 @@ footer{border-top:1px solid #252525;padding:18px 0 0;display:flex;justify-conten
 </section>
 <section aria-label="Search records">
  <div class="searchrow"><input id="search" class="searchbox" type="search" placeholder="Search title, agency, subject or record type…" autocomplete="off" aria-label="Search records"><select id="agency" class="filter" aria-label="Filter by agency"><option value="all">All agencies</option><option value="FBI">FBI</option><option value="CIA">CIA</option><option value="NARA">National Archives</option><option value="DOJ">Department of Justice</option><option value="GPO">Government Publishing Office</option></select><select id="kind" class="filter" aria-label="Filter by record type"><option value="all">All record types</option><option value="Policy">Policy</option><option value="FOIA">FOIA release</option><option value="Historical">Historical</option><option value="Dataset">Dataset</option><option value="Archive">Archive</option></select></div>
+
+ <div class="workspacebar">
+  <div class="workspace-actions"><button class="toolbtn" id="resetFilters" type="button">CLEAR FILTERS</button><button class="toolbtn" id="showSaved" type="button">SAVED RECORDS <span id="savedCount">0</span></button><button class="toolbtn" id="exportSaved" type="button">EXPORT SAVED ↗</button></div>
+  <label class="sortwrap">SORT <select id="sortRecords" aria-label="Sort records"><option value="default">Featured</option><option value="title">Title A–Z</option><option value="agency">Agency</option></select></label>
+ </div>
+ <div class="stats" aria-label="Archive statistics"><div class="stat"><b id="statRecords">08</b><span>INDEX ENTRIES</span></div><div class="stat"><b>05</b><span>AGENCY GROUPS</span></div><div class="stat"><b>06</b><span>RECORD TYPES</span></div><div class="stat"><b>100%</b><span>OFFICIAL SOURCE LINKS</span></div></div>
  <div class="sectionhead"><h2>DOCUMENT INDEX</h2><span class="count" id="count">08 RECORDS</span></div>
  <div class="cards" id="cards">
   <article class="doc" data-agency="FBI" data-kind="Policy" data-search="fbi records management user manual may 2015 records administration policy manual">
@@ -73,6 +89,11 @@ footer{border-top:1px solid #252525;padding:18px 0 0;display:flex;justify-conten
   </article>
  </div>
  <div class="empty" id="empty"><strong>No matching records</strong>Try another keyword or clear one of the filters.</div>
+
+<section class="research-panels" aria-label="Research workspace">
+ <div class="research-panel"><h3>SAVED RECORDS / LOCAL WORKSPACE</h3><div class="research-list" id="savedList"><p class="research-empty">No saved records yet. Use SAVE on any record to build a research shortlist. Saved items stay in this browser.</p></div></div>
+ <div class="research-panel"><h3>RECENTLY OPENED / THIS DEVICE</h3><div class="research-list" id="recentList"><p class="research-empty">Open an official source link to populate your recent activity.</p></div></div>
+</section>
 </section>
 <section>
  <div class="sectionhead"><h2>OFFICIAL SOURCE DIRECTORIES</h2><span class="count">GOVERNMENT DOMAINS</span></div>
@@ -90,9 +111,26 @@ footer{border-top:1px solid #252525;padding:18px 0 0;display:flex;justify-conten
 const gate=document.getElementById('accessGate'),form=document.getElementById('gateForm'),code=document.getElementById('accessCode'),error=document.getElementById('gateError');
 if(sessionStorage.getItem('xe3_access')==='granted')gate.hidden=true;
 form.addEventListener('submit',event=>{event.preventDefault();if(code.value==='5128'){sessionStorage.setItem('xe3_access','granted');gate.hidden=true;error.textContent='';}else{error.textContent='Incorrect access code. Try again.';code.value='';code.focus();}});
-const search=document.getElementById('search'),agency=document.getElementById('agency'),kind=document.getElementById('kind'),cards=[...document.querySelectorAll('.doc')],count=document.getElementById('count'),empty=document.getElementById('empty');
-function filter(){const q=search.value.trim().toLowerCase(),a=agency.value,k=kind.value;let n=0;for(const card of cards){const text=(card.dataset.search+' '+card.innerText).toLowerCase(),ok=(!q||text.includes(q))&&(a==='all'||card.dataset.agency===a)&&(k==='all'||card.dataset.kind===k);card.hidden=!ok;if(ok)n++}count.textContent=String(n).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0')+' RECORDS';empty.style.display=n?'none':'block'}
-search.addEventListener('input',filter);agency.addEventListener('change',filter);kind.addEventListener('change',filter);filter();code.focus();
+const search=document.getElementById('search'),agency=document.getElementById('agency'),kind=document.getElementById('kind'),container=document.getElementById('cards'),cards=[...document.querySelectorAll('.doc')],count=document.getElementById('count'),empty=document.getElementById('empty'),savedList=document.getElementById('savedList'),recentList=document.getElementById('recentList');
+const load=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}},store=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
+let saved=load('xe3_saved_records'),recent=load('xe3_recent_records'),showOnlySaved=false;
+const titleOf=c=>c.querySelector('h3')?.textContent.trim()||'Untitled record';
+const agencyOf=c=>c.dataset.agency||'—';
+const idOf=c=>titleOf(c).toLowerCase().replace(/[^a-z0-9]+/g,'-');
+const urlOf=c=>c.querySelector('a')?.href||'';
+function syncSaved(){document.getElementById('savedCount').textContent=saved.length; savedList.innerHTML='';if(!saved.length){savedList.innerHTML='<p class="research-empty">No saved records yet. Use SAVE on any record to build a research shortlist. Saved items stay in this browser.</p>';return}saved.forEach(item=>{const row=document.createElement('div');row.className='research-item';const name=document.createElement('span');name.textContent=item.title;const actions=document.createElement('span');const open=document.createElement('button');open.textContent='OPEN ↗';open.addEventListener('click',()=>window.open(item.url,'_blank','noopener'));const remove=document.createElement('button');remove.textContent='REMOVE';remove.addEventListener('click',()=>{saved=saved.filter(x=>x.id!==item.id);store('xe3_saved_records',saved);syncSaved();syncButtons()});actions.append(open,remove);row.append(name,actions);savedList.append(row)})}
+function syncRecent(){recentList.innerHTML='';if(!recent.length){recentList.innerHTML='<p class="research-empty">Open an official source link to populate your recent activity.</p>';return}recent.slice(0,6).forEach(item=>{const row=document.createElement('div');row.className='research-item';const name=document.createElement('span');name.textContent=item.title;const open=document.createElement('button');open.textContent='REOPEN ↗';open.addEventListener('click',()=>window.open(item.url,'_blank','noopener'));row.append(name,open);recentList.append(row)})}
+function syncButtons(){cards.forEach(card=>{const button=card.querySelector('.savebtn');if(button)button.setAttribute('aria-pressed',String(saved.some(x=>x.id===idOf(card))))})}
+function track(card,url){const item={id:idOf(card),title:titleOf(card),url,agency:agencyOf(card),openedAt:new Date().toISOString()};recent=[item,...recent.filter(x=>x.id!==item.id)].slice(0,10);store('xe3_recent_records',recent);syncRecent()}
+cards.forEach(card=>{const head=card.querySelector('.dochead');const tools=document.createElement('div');tools.className='doc-tools';const save=document.createElement('button');save.className='savebtn';save.type='button';save.textContent='SAVE +';save.setAttribute('aria-pressed','false');save.setAttribute('aria-label','Save '+titleOf(card));save.addEventListener('click',()=>{const id=idOf(card);if(saved.some(x=>x.id===id)){saved=saved.filter(x=>x.id!==id)}else{saved.push({id,title:titleOf(card),url:urlOf(card),agency:agencyOf(card)})}store('xe3_saved_records',saved);syncSaved();syncButtons()});tools.append(save);head.append(tools);const meta=document.createElement('div');meta.className='record-meta';const a=document.createElement('span');a.textContent='AGENCY: '+agencyOf(card);const k=document.createElement('span');k.textContent='TYPE: '+card.dataset.kind;meta.append(a,k);card.querySelector('h3').after(meta);card.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>track(card,link.href)))});
+function filter(){const q=search.value.trim().toLowerCase(),a=agency.value,k=kind.value;let n=0;for(const card of cards){const text=(card.dataset.search+' '+card.innerText).toLowerCase(),ok=(!q||text.includes(q))&&(a==='all'||card.dataset.agency===a)&&(k==='all'||card.dataset.kind===k)&&(!showOnlySaved||saved.some(x=>x.id===idOf(card)));card.hidden=!ok;if(ok)n++}count.textContent=String(n).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0')+' RECORDS';empty.style.display=n?'none':'block';}
+search.addEventListener('input',filter);agency.addEventListener('change',filter);kind.addEventListener('change',filter);
+document.getElementById('resetFilters').addEventListener('click',()=>{search.value='';agency.value='all';kind.value='all';showOnlySaved=false;document.getElementById('showSaved').classList.remove('active');filter()});
+document.getElementById('showSaved').addEventListener('click',e=>{showOnlySaved=!showOnlySaved;e.currentTarget.classList.toggle('active',showOnlySaved);filter();document.querySelector('.sectionhead').scrollIntoView({behavior:'smooth',block:'start'})});
+document.getElementById('sortRecords').addEventListener('change',e=>{const mode=e.target.value;const ordered=[...cards];if(mode==='title')ordered.sort((a,b)=>titleOf(a).localeCompare(titleOf(b)));else if(mode==='agency')ordered.sort((a,b)=>agencyOf(a).localeCompare(agencyOf(b))||titleOf(a).localeCompare(titleOf(b)));else ordered.sort((a,b)=>cards.indexOf(a)-cards.indexOf(b));ordered.forEach(c=>container.append(c));});
+document.getElementById('exportSaved').addEventListener('click',()=>{if(!saved.length){alert('No saved records to export yet.');return}const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),records:saved},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='xe3-saved-records.json';a.click();URL.revokeObjectURL(a.href)});
+document.getElementById('statRecords').textContent=String(cards.length).padStart(2,'0');
+syncSaved();syncRecent();syncButtons();filter();code.focus();
 })();
 </script>
 </body></html>
